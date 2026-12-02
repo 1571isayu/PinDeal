@@ -1,163 +1,233 @@
 # PinDeal 順路帳 — AI Agent 共乘協商
 
-> 梅竹黑客松作品 · 智慧特助 (AI Agents)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-Map-199900?style=for-the-badge&logo=leaflet&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 
-**PinDeal** 讓起訖點不同、但方向相近的乘客共乘同一台計程車。每位乘客都有一個 AI Agent 替自己談判，另有一個 Arbiter 負責仲裁。最後每人拿到一份**比自己獨乘便宜**的車資。
+PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近的乘客可以共乘同一台計程車。每位乘客都有一個 AI Agent 替自己談判，另有一個 Arbiter 負責仲裁。最後每人拿到一份比自己獨乘便宜的車資。乘客不議價，也不投票。他們只要設好自己的底線，然後等結果。
 
-乘客不議價，也不投票。他們只要設好自己的底線（步行、時間、車種、車資），然後等結果。
+## Demo
 
-![PinDeal 整體架構](diagrams/overall-architecture.png)
+- **本機執行**：見下方 [快速開始](#快速開始)
+- **Demo 帳號**：`Yu` / `Chiang` / `Lin` / `Yang`（只輸入 username，不需要密碼）
+- **評審用 Agent 劇場**：啟動後開 `<Network URL>/agent-theater/`
 
----
+## 核心功能
 
-## 為什麼做這個
+### 行程與底線（牆）設定
+- 用 Google Maps 方式選上車點、下車點（沒有 API key 時用本機地點搜尋）
+- 確認起訖點後，地圖才畫出自己的路線（藍色上車點、橘色下車點）與 Max walk 步行圈
+- 四種牆，撞到就踢出，多數決也不能改：
+  - **Max walk**：上車點、下車點各自可以走多遠
+  - **Extra time**：共乘比獨乘最多可以多花幾分鐘（不是抵達時間）
+  - **車種 / 行李 / 無障礙**：硬條件，不符合就不成團
+  - **車資必須低於獨乘**：自己的共乘車資 ≥ 獨乘價也算撞牆
+- 文字需求解析：從自由輸入的文字推出優先順序（time / price / comfort / direct）與特殊需求（行李、無障礙、可走到集合點）
+- 有 OpenRouter key 時呼叫 LLM 結構化；沒有 key 時用本地規則
 
-共乘最麻煩的不是「找不到人」，而是：
+### 步行圈成團
+- 不是到門口接送。每位乘客的上車圈之間要有共同交集，下車圈之間也要有
+- 先定出匿名走廊（corridor），每人再在自己的 Max walk 內走到走廊上的上下車點
+- 任一端沒有交集 → 回傳 `walk_circles_miss`，團維持等待狀態，不退回門到門接送
 
-- **底線是私密的**：沒有人想在群組裡說「我最多付 250」。
-- **公平不等於均分**：繞比較遠的人、走比較多路的人，應該付不一樣的錢。
-- **條件一變就要重算**：以前要靠一個人手動加總，常常算錯，也常常吵架。
+### 多人配對（Multi-window Match）
+- 2–4 個瀏覽器視窗同時加入同一團（每個分頁各自登入）
+- 1 人加入 → `collecting`（Waiting for nearby riders）
+- 最後一次成功加入後閒置 5 秒：1 人 → 獨乘；2–3 人 → `runMatch`
+- 第 4 位相容乘客加入 → 立刻 `runMatch`
+- 已成交的團人數未滿 4 人時，後來加入的人會開新的一團
 
-PinDeal 把這些事交給 Agent 在背後談。乘客只看到自己的結果。
+### User Agent × Arbiter 協商協定
+- 2–4 個 User Agent，加上 1 個 Arbiter：
+  1. **結構化需求**：每個 Agent 把乘客需求整理成 pack
+  2. **Arbiter v1**：提出第一版方案
+  3. **算分 + 一份 pitch**：每個 Agent 依牆打分，並送出一份 surplus pitch（一個要推的軸 + 一個願意讓的軸）
+  4. **Arbiter v2**：沿 pitch 移動剩餘利益，提出第二版方案
+  5. **再算分**：只重新打分，不寫新的 pitch
+  6. **Host 收尾**：多數決 → 撞牆踢出 → 剩下的人靜默重算（沒有第三輪討論）
+- 多數門檻：2 人要 2 票，3 人要 2 票，4 人要 3 票。沒過就保留 v1
+- 優先順序決定 pitch：time → 推 ontime / 讓 fare；price → 推 fare / 讓 walk；comfort → 推 walk / 讓 fare；direct → 推 ride / 讓 fare
 
-## 核心機制
+### 新竹跳表與分帳
+- 每人獨乘價依新竹計程車跳表：起跳 NT$100 / 1.25 km，之後每 200 m NT$5；低速延滯每 80 秒 NT$5
+- 共乘總額 = 0.72 × 所有人獨乘價總和
+- 依獨乘價比例拆分，再依 v2 pitch 微調；最後一位乘客吸收 residual
+- 被踢出的人付自己的獨乘價；團內只剩 1 人時解散，全員獨乘
 
-### 1. 乘客先設「牆」
+### 乘客畫面（Pay / Track）
+- **Matching**：只顯示自己 Agent 的英文協商過程（theater）
+- **Pay**：左側顯示協商結果、乘車人數、方案；右側只顯示自己的 `finalFare`
+- **Track**：計程車剩餘抵達時間、自己的走廊路段、自己的車資
+- 地圖只切出「自己上車到下車」這一段：
+  - 灰色門點 → 藍色虛線步行 → 自己的上車點 / 下車點
+  - 中間同伴的上下車點只標「本畫面第幾個上車、第幾個下車」，不是乘客編號
 
-牆是硬性條件。撞到就踢出，多數決也不能改：
+### 隱私：每人只看自己的
+- **上畫面**：自己 Agent 的 theater、自己的 walk / ride / fare、自己路段上的上下車點
+- **不上畫面**：其他 Agent 的對話、別人的車資與分數、結構化欄位、pitch、投票細節、未配對的人
+- Agent prompt 規定不能點名其他乘客，也不能提到別人的車資
 
-| 牆 | 意思 |
-|---|---|
-| **Max walk** | 上車點、下車點各自可以走多遠（地圖上畫成步行圈） |
-| **Extra time** | 共乘比獨乘最多可以多花幾分鐘 |
-| **車種 / 行李 / 無障礙** | 不符合就不成團 |
-| **車資 < 獨乘** | 共乘車資一定要低於自己獨乘的價格 |
+### 評審用 Agent 劇場
+- 獨立頁面 `/agent-theater/`，乘客 App 沒有入口
+- 每 2 秒讀 `GET /api/match`，團檔沒變就不重畫
+- 等待中的乘客顯示成 Agent A / B / C / D（不顯示 username）
+- 白色泡泡：User Agent 送出的 pitch 與分數；紫色區塊：Arbiter mind（算跳表、拆帳、多數、踢人）
 
-### 2. 步行圈成團
-
-不是到門口接送。乘客的上車圈之間要有交集，下車圈之間也要有交集，才能組成一團。任一端沒有交集，就回傳 `walk_circles_miss`。
-
-### 3. User Agent × Arbiter 協商協定
-
-![User Agent 與 Arbiter](diagrams/agent-arbiter.png)
-
-2–4 個 User Agent，加上 1 個 Arbiter：
-
-1. **結構化需求**：每個 Agent 把乘客的需求整理成結構化資料（pack）
-2. **Arbiter v1**：Arbiter 提出第一版方案
-3. **算分 + 一份 pitch**：每個 Agent 依牆打分，再送出一份提案（要推的軸 + 願意讓的軸）
-4. **Arbiter v2**：依 pitch 調整出第二版方案
-5. **再算分**：Agent 只重新打分，不再寫新提案
-6. **Host 收尾**：多數決採用 v2 或 v1 → 撞牆的人踢出 → 剩下的人靜默重算
-
-多數門檻：2 人要 2 票，3 人要 2 票，4 人要 3 票。
-
-### 4. 新竹跳表 & 分帳
-
-- 每人獨乘價：新竹計程車跳表（起跳 NT$100 / 1.25 km，之後每 200 m NT$5，低速延滯另計）
-- 共乘總額 ≈ **0.72 × 所有人獨乘價總和**
-- 依獨乘價比例拆分，再依 v2 的 pitch 微調
-- 被踢出的人付自己的獨乘價
-
-### 5. 隱私：每人只看自己的
-
-| 乘客看得到 | 乘客看不到 |
-|---|---|
-| 自己 Agent 的英文協商過程 (theater) | 其他 Agent 的對話 |
-| 自己的步行 / 乘車時間 / 車資 | 別人的車資與分數 |
-| 自己那段路線上的上下車點 | 結構化欄位、pitch、投票細節 |
-
-## Demo 畫面
-
-| Pay（Yu） | Track（Yu） | Pay（Lin） |
-|---|---|---|
-| ![](storage/demo-screenshots/yu-pay-map.png) | ![](storage/demo-screenshots/yu-track-map.png) | ![](storage/demo-screenshots/lin-pay-map.png) |
-
-乘客流程：**Login → 設行程與牆 → Matching → Pay → Track**
-
-## 技術架構
-
-| 層 | 使用技術 |
-|---|---|
-| 前端 | React 19 · TypeScript · Vite · Leaflet · React Router |
-| 後端 | Vite middleware（Match API） |
-| 資料 | SQLite（只存帳號）· `storage/matches/current.json`（目前這一團的狀態） |
-| 地圖（可選） | Google Maps：選點與路徑；沒有 key 就用本機 / mock |
-| LLM（可選） | OpenRouter：只潤飾乘客看到的英文 theater，不決定成交 |
-| 測試 | Vitest · oxlint |
-
-> 成交邏輯只有 `runMatch` 一個。LLM 不能改變結果。這樣 demo 在沒有網路或 API key 時也能穩定跑完。
-
-### API
-
-| Method | Path | 用途 |
-|---|---|---|
-| POST | `/api/login` | 用 username 登入（demo 不需要密碼） |
-| POST | `/api/match/join` | 加入配對 |
-| GET | `/api/match` | 讀目前這一團的狀態 |
-| POST | `/api/match/reset` | 重設配對 |
-
-## 快速開始
-
-需要 Node.js。
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-用瀏覽器開啟終端機顯示的 URL。桌面瀏覽器會顯示手機框。
-
-**Demo 帳號**：`Yu`、`Chiang`、`Lin`、`Yang`（只輸入 username）
-
-**多人 demo**：一台主機跑 `npm run dev`，其他人用手機或電腦開 Vite 印出的 **Network URL**。每個分頁登入不同帳號，就能看到 2–4 人成團。
-
-**評審用 Agent 劇場**：開 `<Network URL>/agent-theater/`，可以看到所有 Agent 與 Arbiter 的對話（乘客 App 看不到這一頁）。
-
-### 環境變數（可選）
-
-複製 `web/.env.example` 成 `web/.env`：
-
-```
-OPENROUTER_API_KEY=
-VITE_GOOGLE_MAPS_API_KEY=
-```
-
-不填也能跑。沒有 key 時，解析用本地規則，路線用 mock。**不要把 key commit 進 git。**
-
-### 測試
-
-```bash
-cd web
-npm test
-npm run lint
-```
-
-## 專案結構
+## 架構
 
 ```
 PinDeal/
+├── AGENTS.md                         # 開發規範與已鎖定的產品決策
 ├── web/
-│   ├── src/
-│   │   ├── screens/      # Login / Demand / Negotiate / Pay / Track 頁面
-│   │   ├── engine/       # 成交引擎：match、corridor、taxiTariff、prompts、theater
-│   │   └── components/   # 地圖、選點元件
-│   ├── server/           # users (SQLite)、matchStore、theaterLlm
-│   └── vite.match-plugin.ts  # Match API
-├── agent-theater/        # 評審用 Agent 劇場頁
-├── diagrams/             # 架構圖
-├── HackMeiChuPlan/       # 產品企劃
-├── docs/                 # 開發計畫
-└── storage/              # SQLite、current.json、demo 截圖
+│   ├── vite.config.ts                # Vite 設定（含 Match API plugin）
+│   ├── vite.match-plugin.ts          # Match API：login / join / match / reset
+│   ├── .env.example                  # OPENROUTER_API_KEY、VITE_GOOGLE_MAPS_API_KEY
+│   ├── server/
+│   │   ├── users.ts                  # SQLite 帳號（只存 id + username，種子 4 人）
+│   │   ├── matchStore.ts             # 團檔讀寫、加入、閒置成團、flushHold
+│   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
+│   └── src/
+│       ├── main.tsx                  # App 入口
+│       ├── App.tsx                   # 路由（Home / Login / ride 流程 / 偏好 / 錢包 / 帳戶）
+│       ├── TripContext.tsx           # 行程狀態 Provider
+│       ├── types.ts                  # 共用型別（乘客需求、地點、優先順序）
+│       ├── auth.ts                   # sessionStorage 登入（每個分頁各自一位乘客）
+│       ├── data.ts                   # Demo 地點與預設行程（新竹走廊）
+│       ├── geo.ts                    # 本機地點搜尋、折線切段
+│       ├── maps.ts                   # Google Maps 載入、地址搜尋
+│       ├── directions.ts             # 開車路線、距離（Haversine）、預估時間
+│       ├── mapCards.ts               # 地圖疊加卡片定位（縮放不變大小、不擋路線）
+│       ├── walkFocus.ts              # 步行段放大、上下車點貼齊車路
+│       ├── labels.ts                 # 乘客畫面英文文案
+│       ├── judgeMain.ts              # 評審劇場頁入口（輪詢團檔）
+│       ├── engine/
+│       │   ├── match.ts              # 成交引擎 runMatch：v1 / pitch / v2 / 多數 / 牆踢
+│       │   ├── shareRoute.ts         # 共乘路線規劃（走廊 + 各人扣點）
+│       │   ├── corridor.ts           # 步行圈交集、點投影到走廊
+│       │   ├── taxiTariff.ts         # 新竹計程車跳表
+│       │   ├── hold.ts               # 閒置 5 秒成團計時
+│       │   ├── parse.ts              # 本地需求解析（優先順序、特殊需求）
+│       │   ├── prompts.ts            # Agent / Arbiter prompt
+│       │   ├── theater.ts            # 由 pitch 與分數產生英文 theater
+│       │   ├── judgeTheater.ts       # 把團檔轉成評審房間區塊
+│       │   ├── matchApi.ts           # 前端呼叫 Match API、錯誤文案
+│       │   ├── matchView.ts          # 只取出這位乘客能看的欄位
+│       │   ├── bookingMap.ts         # Pay / Track 地圖：只切自己的路段
+│       │   └── routePage.ts          # 加入配對時的行程快照
+│       ├── screens/
+│       │   ├── HomeScreen.tsx        # 首頁
+│       │   ├── LoginScreen.tsx       # 登入
+│       │   ├── DemandScreen.tsx      # 輸入上車點 / 下車點
+│       │   ├── DetailsScreen.tsx     # 設定牆、確認路線與步行圈
+│       │   ├── NegotiateScreen.tsx   # Matching（自己的 Agent theater）
+│       │   ├── PayScreen.tsx         # 協商結果與付款
+│       │   ├── TrackScreen.tsx       # 計程車追蹤
+│       │   └── SideScreens.tsx       # 偏好 / 錢包 / 帳戶
+│       └── components/
+│           ├── MapCanvas.tsx         # Leaflet 地圖（路線、步行圈、上下車點）
+│           ├── PlacePicker.tsx       # 地點選擇（建議清單疊在地圖上）
+│           └── Shell.tsx             # 手機框、Tab Bar、步驟標題
+├── agent-theater/
+│   └── index.html                    # 評審用 Agent 劇場頁
+├── storage/
+│   ├── users.sqlite                  # 帳號資料庫（執行時產生）
+│   └── matches/current.json          # 目前這一團的狀態（執行時產生）
+├── diagrams/                         # 簡報用架構圖
+├── HackMeiChuPlan/                   # 產品企劃
+└── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-## 已知限制
+測試與原始碼放在同一層，依功能拆成 34 個檔案（`*.test.ts`），例如：
 
-- Demo 一次只有一團（`current.json`），單一車輛
-- 第 3、4 人加入已成交的團，會開新的一團
-- 登入只用 username，僅供 demo
+```
+web/server/
+├── matchStore.test.ts                # 加入、成團、閒置計時
+├── matchStore.full.test.ts           # 滿 4 人與重新加入
+├── matchStore.geometry.test.ts       # 步行圈交集與 walk_circles_miss
+└── users.test.ts                     # 帳號種子與登入
+web/src/engine/
+├── match.test.ts                     # 成交流程與牆踢
+├── match.adopt.test.ts               # v1 / v2 多數決
+├── hsinchuMatchFare.test.ts          # 新竹跳表分帳
+├── corridor.test.ts                  # 走廊與步行圈
+└── ...
+```
+
+### 技術堆疊
+
+| 層級 | 技術 |
+|------|------|
+| UI | React 19 + TypeScript + React Router（手機優先，桌面顯示手機框） |
+| 地圖 | Leaflet；Google Maps（選點、路徑，可選） |
+| 後端 | Vite middleware 提供 Match API |
+| 資料 | SQLite（`better-sqlite3`，只存帳號）+ JSON 團檔 |
+| LLM | OpenRouter（`openrouter/auto`，可選，只潤飾 theater） |
+| 測試 | Vitest |
+| Lint | oxlint |
+
+### 設計決策
+
+- **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數、踢人都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。
+- **乘客不上場**：乘客不議價、不投票、不選軸。只在配對前設好牆，然後等結果。協商由 Agent 代替。
+- **保留步行圈，不做門到門**：上車與下車兩端都保留 Max walk，Agent 才有「步行」這個軸可以交換。改成門到門接送就會變成一般共乘，失去步行牆。
+- **每人只帶走自己的切片**：Matching / Pay / Track 都只讀這位乘客的欄位（`matchView.ts`）。同伴點位只用本畫面的計數標示，不洩露誰是誰、誰在哪下車。
+- **團檔不放進 `public/`**：`storage/` 在 repo 根目錄，避免被 Vite 當成靜態檔送出。
+- **沒有 key 也能跑**：Google Maps 和 OpenRouter 都是可選的；缺 key 時退回本機地點搜尋、mock 路線與本地解析。
+
+## 系統需求
+
+* **執行環境**
+    * **Node.js**：建議 22 LTS 或以上（Vite 8 需要較新的 Node.js）
+    * **瀏覽器**：Chrome / Safari / Edge 等現代瀏覽器；手機可直接開啟，桌面瀏覽器會顯示手機框
+* **可選的 API key**（放在 `web/.env`，不要 commit 進 git）
+    * `OPENROUTER_API_KEY`：需求結構化與 theater 潤飾
+    * `VITE_GOOGLE_MAPS_API_KEY`：地點搜尋與開車路線
+* **多人 demo**：所有裝置需在同一個區域網路
+
+## 快速開始
+
+```bash
+git clone https://github.com/1571isayu/PinDeal.git
+cd PinDeal/web
+npm install
+cp .env.example .env   # 可選：填入 API key
+npm run dev
+```
+
+用瀏覽器開啟終端機顯示的 Local URL，以 `Yu` / `Chiang` / `Lin` / `Yang` 任一帳號登入。
+
+### 多人配對 demo
+
+1. 一台主機執行 `npm run dev`（已使用 `vite --host`）
+2. 其他人用手機或電腦開啟終端機印出的 **Network URL**
+3. 每個分頁登入不同帳號、設定行程，2–4 人就會自動成團
+4. 評審開 `<Network URL>/agent-theater/` 看 Agent 與 Arbiter 的協商
+
+> 注意：第二個 Vite 有自己的 `storage/`，不會共用同一團。請大家連同一台主機。
+
+### 執行測試
+
+```bash
+cd web
+npm test        # Vitest
+npm run lint    # oxlint
+npm run build   # TypeScript 型別檢查 + 打包
+```
 
 ## 團隊
 
-<!-- 在這裡填上組員與分工 -->
+<!-- 請補上組員名稱 -->
+- **（姓名）** — [github.com/1571isayu](https://github.com/1571isayu)
+- **（姓名）** — [github.com/mdtsai456](https://github.com/mdtsai456)
+
+## 使用的AI輔助
+
+<!-- 請確認實際使用的工具 -->
+- Claude Code from Anthropic
+- OpenRouter（App 內 theater 潤飾）
+
+---
+
+*本專案為「梅竹黑客松」參賽作品*
