@@ -181,23 +181,22 @@ describe('runMatch', () => {
     }
   })
 
-  it('多數採用 v2 後一人撞牆則踢出獨乘，留下 2 人重分', () => {
+  it('多數採用 v2 時，會讓人撞牆的 pitch 不採用，沒有人被踢', () => {
     const record = runMatch([
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
       seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
       seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'comfort' }),
     ])
     const lin = record.riders.find((rider) => rider.username === 'Lin')
-    const others = record.riders.filter((rider) => rider.username !== 'Lin')
     expect(record.adopted).toBe('v2')
     expect(record.status).toBe('settled')
-    expect(lin?.kicked).toBe(true)
-    expect(lin?.outcome).toBe('solo')
-    expect(lin?.finalFare).toBe(lin?.v1.soloFare)
-    expect(others).toHaveLength(2)
-    expect(others.every((rider) => rider.outcome === 'share')).toBe(true)
-    const sharedMeter = others.reduce((acc, rider) => acc + rider.finalFare, 0)
-    expect(sharedMeter).toBe(Math.round(0.72 * others.reduce((acc, rider) => acc + rider.v1.soloFare, 0)))
+    // Lin 的 pitch 要多走 2 分，超過 maxWalkMin 1，所以仲裁不採用。
+    expect(lin?.pitchHeld).toBe(true)
+    expect(lin?.v2.walkMin).toBe(lin?.v1.walkMin)
+    expect(record.riders.every((rider) => !rider.kicked)).toBe(true)
+    expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
+    const sharedMeter = record.riders.reduce((acc, rider) => acc + rider.finalFare, 0)
+    expect(sharedMeter).toBe(Math.round(0.72 * record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)))
   })
 
   it('踢完剩不到 2 人則全員獨乘', () => {

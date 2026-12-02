@@ -38,6 +38,8 @@ export type MatchRider = {
   scoreV1: number
   scoreV2: number
   pitch: Pitch
+  // true：此 pitch 會讓某人撞牆，仲裁沒有採用。
+  pitchHeld: boolean
   // 此欄只給該名乘客讀。其他乘客的畫面不得讀。
   theater: string[]
   kicked: boolean
@@ -283,6 +285,7 @@ function prepareRider(seed: MatchSeed): MatchRider {
     scoreV1: 0,
     scoreV2: 0,
     pitch: { axis: 'fare', give: 'walk', note: '' },
+    pitchHeld: false,
     theater: [],
     kicked: false,
     outcome: 'solo',
@@ -344,16 +347,62 @@ function assignV1(riders: MatchRider[], plan: ShareRoutePlan): MatchRider[] {
 }
 
 function assignV2(riders: MatchRider[]): MatchRider[] {
-  const totalMeter = riders.reduce((acc, rider) => acc + rider.v1.fare, 0)
-  const nudged = riders.map((rider) => ({
+  const { slices, held } = v2WithinWalls(
+    riders.map((rider) => rider.v1),
+    riders.map((rider) => rider.pitch),
+    riders.map((rider) => wallsOf(rider.routePage)),
+  )
+  return riders.map((rider, index) => ({
     ...rider,
-    v2: applyPitch(rider.v1, rider.pitch),
+    v2: slices[index] ?? rider.v1,
+    pitchHeld: held[index] ?? true,
   }))
-  const head = nudged.slice(0, -1).reduce((acc, rider) => acc + rider.v2.fare, 0)
-  return nudged.map((rider, index) => {
-    if (index !== nudged.length - 1) return rider
-    return { ...rider, v2: { ...rider.v2, fare: totalMeter - head } }
+}
+
+// v2 不可讓任何人撞牆。
+// 先套用全部 pitch。有人撞牆時，仲裁不採用一份 pitch，然後重算。
+// 撞牆的人自己的 pitch 先不採用。他的 pitch 已不採用時，不採用另一份會動車資的 pitch。
+// 全部不採用時 v2 等於 v1。
+export function v2WithinWalls(
+  v1: OfferSlice[],
+  pitches: Pitch[],
+  walls: WallInput[],
+): { slices: OfferSlice[]; held: boolean[] } {
+  const totalMeter = v1.reduce((acc, slice) => acc + slice.fare, 0)
+  const held = v1.map(() => false)
+  for (let pass = 0; pass <= v1.length; pass += 1) {
+    const slices = draftV2(v1, pitches, held, totalMeter)
+    const bad = slices.findIndex((slice, index) => {
+      const wall = walls[index]
+      return wall != null && hitsWall(slice, wall)
+    })
+    if (bad === -1) return { slices, held }
+    const target = held[bad] ? firstFareMover(pitches, held) : bad
+    if (target === -1) break
+    held[target] = true
+  }
+  return { slices: v1.map((slice) => ({ ...slice })), held: v1.map(() => true) }
+}
+
+function draftV2(v1: OfferSlice[], pitches: Pitch[], held: boolean[], totalMeter: number): OfferSlice[] {
+  const slices = v1.map((slice, index) => {
+    const pitch = pitches[index]
+    if (held[index] || !pitch) return { ...slice }
+    return applyPitch(slice, pitch)
   })
+  // 最後一人吃 residual，車資總和保持等於 totalMeter。
+  const lastIndex = slices.length - 1
+  const last = slices[lastIndex]
+  if (!last) return slices
+  const head = slices.slice(0, -1).reduce((acc, slice) => acc + slice.fare, 0)
+  slices[lastIndex] = { ...last, fare: totalMeter - head }
+  return slices
+}
+
+function firstFareMover(pitches: Pitch[], held: boolean[]): number {
+  return pitches.findIndex(
+    (pitch, index) => !held[index] && (pitch.axis === 'fare' || pitch.give === 'fare'),
+  )
 }
 
 function applyPitch(slice: OfferSlice, pitch: Pitch): OfferSlice {

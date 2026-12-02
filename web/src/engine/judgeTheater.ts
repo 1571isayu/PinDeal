@@ -96,6 +96,7 @@ function settledThread(record: MatchRecord): JudgeBlock[] {
       title: 'Arbiter mind · v2',
       lines: [
         `${countWord(ordered.length)} pitches in. Move surplus on each axis, take each give.`,
+        heldCopy(ordered),
         `${ordered.map((rider) => sliceDeltaCopy(rider)).filter((part) => part.length > 0).join('. ')}.`,
         `Last slice eats residual so the meter stays NT$${meter}.`,
         `Adopted fares: ${ordered.map((rider) => `${rider.riderId} NT$${rider.v2.fare}`).join(' · ')}.`,
@@ -198,6 +199,13 @@ function pushDelta(parts: string[], axis: 'walk' | 'ride' | 'fare', delta: numbe
 
 function signed(delta: number): string {
   return delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`
+}
+
+// v2 不可讓任何人撞牆。會撞牆的 pitch 不採用。
+function heldCopy(riders: MatchRider[]): string {
+  const held = riders.filter((rider) => rider.pitchHeld)
+  if (held.length === 0) return 'Every pitch keeps all walls.'
+  return `Pitch held (would break a wall): ${held.map((rider) => `Agent ${rider.riderId}`).join(' · ')}.`
 }
 
 function kickCopy(kicked: MatchRider[]): string {

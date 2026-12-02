@@ -202,7 +202,7 @@ describe('judgeThread settled', () => {
     expect(expected).not.toEqual(joinLetters)
   })
 
-  it('牆踢寫 Agent 字母，多數文案用原團人數', () => {
+  it('不採用的 pitch 寫 Agent 字母，沒有牆踢，多數文案用原團人數', () => {
     const record = runMatch([
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
       seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
@@ -210,14 +210,13 @@ describe('judgeThread settled', () => {
     ])
     expect(record.status).toBe('settled')
     expect(record.adopted).toBe('v2')
-    const kicked = record.riders.filter((rider) => rider.kicked)
-    expect(kicked.map((rider) => rider.riderId)).toEqual(['B'])
+    expect(record.riders.filter((rider) => rider.kicked)).toEqual([])
     const blob = flatten(judgeThread(record))
     expect(blob).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(blob).toContain('Pitch held (would break a wall): Agent B.')
     const close = judgeThread(record).filter((block) => block.kind === 'mind').at(-1)
     const closeText = close && close.kind === 'mind' ? close.lines.join(' ') : ''
-    expect(closeText).toMatch(/Wall kick/)
-    expect(closeText).toMatch(/Agent B/)
+    expect(closeText).toMatch(/No wall kick/)
     expect(closeText).toContain(`Majority for ${record.riders.length} riders is ${majorityNeeded(record.riders.length)}`)
     expect(closeText).toMatch(/Adopt v2/)
     const shareLetters = boardLetters(record)

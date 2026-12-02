@@ -78,32 +78,22 @@ describe('runMatch sharePlan', () => {
     expect(record.riders.every((rider) => rider.outcome === 'solo')).toBe(true)
   })
 
-  it('踢人後剩餘 finalWalkMin 與 sharePlan 來自剩餘計畫，不是原三人計畫', () => {
+  it('pitch 不採用而沒有人被踢時，sharePlan 與 finalWalkMin 來自原三人計畫', () => {
     const seeds = [
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
       seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
       seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'comfort' }),
     ]
     const record = runMatch(seeds)
-    const remaining = record.riders.filter((rider) => !rider.kicked)
     const originalPlan = planShareRoute(inputsOf(seeds))
-    const remainingSeeds = seeds.filter((seed) => remaining.some((rider) => rider.username === seed.username))
-    const remainingPlan = planShareRoute(inputsOf(remainingSeeds))
     expect(record.adopted).toBe('v2')
     expect(record.status).toBe('settled')
-    expect(remaining).toHaveLength(2)
-    expect(remainingPlan).not.toBeNull()
+    expect(record.riders.every((rider) => !rider.kicked)).toBe(true)
     expect(originalPlan).not.toBeNull()
-    expect(record.sharePlan?.spineA).toEqual(remainingPlan?.spineA)
-    expect(record.sharePlan?.spineB).toEqual(remainingPlan?.spineB)
-    expect(record.sharePlan?.byRider.B).toBeUndefined()
-    expect(originalPlan?.byRider.B).toBeDefined()
-    for (const rider of remaining) {
-      expect(rider.outcome).toBe('share')
-      expect(rider.finalWalkMin).toBe(remainingPlan?.byRider[rider.riderId]?.walkMin)
-    }
-    const sharedMeter = remaining.reduce((acc, rider) => acc + rider.finalFare, 0)
-    const soloSum = remaining.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
-    expect(sharedMeter).toBe(Math.round(0.72 * soloSum))
+    expect(record.sharePlan?.spineA).toEqual(originalPlan?.spineA)
+    expect(record.sharePlan?.spineB).toEqual(originalPlan?.spineB)
+    expect(record.sharePlan?.byRider.B).toBeDefined()
+    const lin = record.riders.find((rider) => rider.riderId === 'B')
+    expect(lin?.finalWalkMin).toBe(originalPlan?.byRider.B?.walkMin)
   })
 })
