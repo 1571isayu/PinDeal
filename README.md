@@ -216,18 +216,6 @@ npm run lint    # oxlint
 npm run build   # TypeScript 型別檢查 + 打包
 ```
 
-## 團隊
-
-<!-- 請補上組員名稱 -->
-- **（姓名）** — [github.com/1571isayu](https://github.com/1571isayu)
-- **（姓名）** — [github.com/mdtsai456](https://github.com/mdtsai456)
-
-## 使用的AI輔助
-
-<!-- 請確認實際使用的工具 -->
-- Claude Code from Anthropic
-- OpenRouter（App 內 theater 潤飾）
-
 ---
 
 *本專案為「梅竹黑客松」參賽作品*
