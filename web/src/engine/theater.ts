@@ -3,26 +3,28 @@ import type { Pitch, SurplusAxis } from './match.ts'
 
 export function buildTheater(input: {
   username: Username
-  pitch: Pitch
+  pitch: Pitch | null
   outcome: 'share' | 'solo'
   finalWalkMin: number
   finalRideMin: number
   finalFare: number
 }): string[] {
   void input.username
-  const push = axisPhrase(input.pitch.axis)
-  const give = axisPhrase(input.pitch.give)
+  // 沒有 pitch：乘客沒有寫出優先順序，代理人只檢查牆。
+  const ask = input.pitch
+    ? `I pushed ${axisPhrase(input.pitch.axis)} and offered ${axisPhrase(input.pitch.give)}.`
+    : 'You set no extra request, so I asked for nothing extra.'
   if (input.outcome === 'solo') {
     return [
       'A hard wall was hit, so this is a veto.',
-      `I pushed ${push} and offered ${give}, but the shared plan still failed.`,
+      `${ask} The shared plan still failed.`,
       'You take a solo taxi.',
       `Your fare is NT$${input.finalFare}.`,
     ]
   }
   return [
     'I scored this shared plan against your walls only.',
-    `I pushed ${push} and offered ${give}.`,
+    ask,
     `Walk stays at ${input.finalWalkMin} min. Ride stays at ${input.finalRideMin} min.`,
     `Your fare is NT$${input.finalFare}.`,
   ]

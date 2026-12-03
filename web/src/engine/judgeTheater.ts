@@ -1,5 +1,6 @@
 import type { Username } from '../types.ts'
 import { projectOntoSegment } from './corridor.ts'
+import { parseDemand } from './parse.ts'
 import { holdRemainingMs } from './hold.ts'
 import { majorityNeeded, USERNAME_TO_RIDER, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
@@ -133,9 +134,13 @@ function pitchBlock(rider: MatchRider): JudgePitchBlock {
   return {
     kind: 'pitch',
     letter: rider.riderId,
-    label: `Agent ${rider.riderId} · ${rider.demand.priority} → pitch`,
+    label: rider.pitch
+      ? `Agent ${rider.riderId} · ${parseDemand(rider.demand).priority ?? 'notes'} → pitch`
+      : `Agent ${rider.riderId} · no request`,
     lines: [
-      `Push ${pushPhrase(rider.pitch.axis)}. Give ${givePhrase(rider.pitch.give)}.`,
+      rider.pitch
+        ? `Push ${pushPhrase(rider.pitch.axis)}. Give ${givePhrase(rider.pitch.give)}.`
+        : 'No pitch. Keep the v1 slice.',
       `Walk ${rider.v1.walkMin} min to the corridor.`,
     ],
   }

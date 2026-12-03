@@ -39,7 +39,8 @@ export type RiderDemand = {
   luggageCount: number
   accessibility: boolean
   extraDemand: string
-  priority: Priority
+  // null：乘客沒有寫出優先順序。代理人不替此人提出 pitch。
+  priority: Priority | null
   extraPay: boolean
   // 此欄只給該名乘客讀。其他乘客的畫面不得讀。
   privateFloor: {
@@ -59,7 +60,7 @@ export type StructuredDemand = {
   luggage: number
   accessibility: boolean
   extraPay: boolean
-  priority: Priority
+  priority: Priority | null
   extras: string[]
 }
 

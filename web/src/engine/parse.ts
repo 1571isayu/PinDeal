@@ -2,7 +2,7 @@ import { placeById } from '../geo.ts'
 import type { Priority, RiderDemand, StructuredDemand } from '../types.ts'
 
 const PRIORITY_HINTS: { key: Priority; words: string[] }[] = [
-  { key: 'time', words: ['準點', '趕', '7:30', '時間優先', '前到', '來不及', 'on time', 'arrive by'] },
+  { key: 'time', words: ['準點', '趕', '省時', '7:30', '時間優先', '前到', '來不及', 'on time', 'arrive by'] },
   { key: 'price', words: ['便宜', '費用', '省', '折扣', 'cheaper', 'price first'] },
   { key: 'comfort', words: ['行李', '後車廂', '無障礙', '輪椅', '舒適', 'trunk', 'luggage', 'wheelchair'] },
   { key: 'direct', words: ['繞', '直達', '集合', '不想繞', 'detour', 'direct', 'meetup'] },
@@ -22,9 +22,13 @@ export function flagsFromText(text: string) {
   }
 }
 
-function inferPriority(text: string, fallback: Priority): Priority {
+// 只用乘客自己填的資料決定優先順序。沒有填就回傳 null，不猜。
+// 順序：勾選「Pay extra to stay on time」→ time；再找備註的關鍵字。
+function inferPriority(text: string, extraPay: boolean, stated: Priority | null): Priority | null {
+  if (stated) return stated
+  if (extraPay) return 'time'
   const hit = PRIORITY_HINTS.find((hint) => includesAny(text, hint.words))
-  return hit?.key ?? fallback
+  return hit?.key ?? null
 }
 
 function inferTime(text: string): string | null {
@@ -62,7 +66,7 @@ export function parseDemand(demand: RiderDemand): StructuredDemand {
     luggage: inferLuggage(text, demand.luggageCount),
     accessibility: demand.accessibility || flags.accessibility,
     extraPay: demand.extraPay || flags.extraPay,
-    priority: inferPriority(text, demand.priority),
+    priority: inferPriority(text, demand.extraPay, demand.priority),
     extras: [...new Set(extras)],
   }
 }

@@ -37,7 +37,8 @@ export type MatchRider = {
   v2: OfferSlice
   scoreV1: number
   scoreV2: number
-  pitch: Pitch
+  // null：乘客沒有寫出優先順序，代理人不提出 pitch。
+  pitch: Pitch | null
   // true：此 pitch 會讓某人撞牆，仲裁沒有採用。
   pitchHeld: boolean
   // 此欄只給該名乘客讀。其他乘客的畫面不得讀。
@@ -159,8 +160,10 @@ export function splitBySolo(soloFares: number[], totalMeter: number): number[] {
   return fares
 }
 
-export function pitchFromDemand(demand: RiderDemand): Pitch {
+// 沒有優先順序時回傳 null：代理人不替此人要求任何東西。
+export function pitchFromDemand(demand: RiderDemand): Pitch | null {
   const priority = parseDemand(demand).priority
+  if (priority == null) return null
   switch (priority) {
     case 'time':
       return { axis: 'ontime', give: 'fare', note: 'Keep this rider on time. Fare can move.' }
@@ -284,7 +287,7 @@ function prepareRider(seed: MatchSeed): MatchRider {
     v2: blank,
     scoreV1: 0,
     scoreV2: 0,
-    pitch: { axis: 'fare', give: 'walk', note: '' },
+    pitch: null,
     pitchHeld: false,
     theater: [],
     kicked: false,
@@ -361,11 +364,11 @@ function assignV2(riders: MatchRider[]): MatchRider[] {
 
 // v2 不可讓任何人撞牆。
 // 先套用全部 pitch。有人撞牆時，仲裁不採用一份 pitch，然後重算。
-// 撞牆的人自己的 pitch 先不採用。他的 pitch 已不採用時，不採用另一份會動車資的 pitch。
+// 撞牆的人自己的 pitch 先不採用。他沒有 pitch 或 pitch 已不採用時，不採用另一份會動車資的 pitch。
 // 全部不採用時 v2 等於 v1。
 export function v2WithinWalls(
   v1: OfferSlice[],
-  pitches: Pitch[],
+  pitches: (Pitch | null)[],
   walls: WallInput[],
 ): { slices: OfferSlice[]; held: boolean[] } {
   const totalMeter = v1.reduce((acc, slice) => acc + slice.fare, 0)
@@ -377,14 +380,15 @@ export function v2WithinWalls(
       return wall != null && hitsWall(slice, wall)
     })
     if (bad === -1) return { slices, held }
-    const target = held[bad] ? firstFareMover(pitches, held) : bad
+    const ownPitchActive = pitches[bad] != null && !held[bad]
+    const target = ownPitchActive ? bad : firstFareMover(pitches, held)
     if (target === -1) break
     held[target] = true
   }
-  return { slices: v1.map((slice) => ({ ...slice })), held: v1.map(() => true) }
+  return { slices: v1.map((slice) => ({ ...slice })), held: pitches.map((pitch) => pitch != null) }
 }
 
-function draftV2(v1: OfferSlice[], pitches: Pitch[], held: boolean[], totalMeter: number): OfferSlice[] {
+function draftV2(v1: OfferSlice[], pitches: (Pitch | null)[], held: boolean[], totalMeter: number): OfferSlice[] {
   const slices = v1.map((slice, index) => {
     const pitch = pitches[index]
     if (held[index] || !pitch) return { ...slice }
@@ -423,9 +427,9 @@ export function splitByWeight(amount: number, weights: number[]): number[] {
   return shares
 }
 
-function firstFareMover(pitches: Pitch[], held: boolean[]): number {
+function firstFareMover(pitches: (Pitch | null)[], held: boolean[]): number {
   return pitches.findIndex(
-    (pitch, index) => !held[index] && (pitch.axis === 'fare' || pitch.give === 'fare'),
+    (pitch, index) => pitch != null && !held[index] && (pitch.axis === 'fare' || pitch.give === 'fare'),
   )
 }
 

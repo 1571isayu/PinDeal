@@ -24,7 +24,11 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
   - **Extra time**：共乘比獨乘最多可以多花幾分鐘（不是抵達時間）
   - **車種 / 行李 / 無障礙**：硬條件，不符合就不成團
   - **車資必須低於獨乘**：自己的共乘車資 ≥ 獨乘價也算撞牆
-- 文字需求解析：從自由輸入的文字推出優先順序（time / price / comfort / direct）與特殊需求（行李、無障礙、可走到集合點）
+- 優先順序只來自乘客自己填的資料，不使用帳號預設值：
+  - 勾選「Pay extra to stay on time」→ time
+  - 否則從備註文字找關鍵字 → time / price / comfort / direct
+  - 都沒有填 → 沒有優先順序，代理人不替此人提出任何要求
+- 備註文字也會解析出特殊需求（行李、無障礙、可走到集合點）
 - 有 OpenRouter key 時呼叫 LLM 結構化；沒有 key 時用本地規則
 
 ### 步行圈成團
@@ -54,6 +58,7 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 - 多數門檻：2 人要 2 票，3 人要 2 票，4 人要 3 票。沒過就保留 v1
 - 定案後仍會再檢查一次牆，撞牆的人改成獨乘、剩下的人重算。這是最後的保險，正常情況不會發生
 - 優先順序決定 pitch：time → 推 ontime / 讓 fare；price → 推 fare / 讓 walk；comfort → 推 walk / 讓 fare；direct → 推 ride / 讓 fare
+- 沒有優先順序的乘客沒有 pitch：v2 保留他的 v1 步行與乘車時間，只分攤車資差額，他仍然參加投票。全部人都沒有要求時 v2 等於 v1
 
 ### 新竹跳表與分帳
 - 每人獨乘價依新竹計程車跳表：起跳 NT$100 / 1.25 km，之後每 200 m NT$5；低速延滯每 80 秒 NT$5
@@ -145,7 +150,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 36 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 37 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
@@ -158,6 +163,7 @@ web/src/engine/
 ├── match.adopt.test.ts               # v1 / v2 多數決
 ├── match.v2Walls.test.ts             # v1 與 v2 都不讓任何人撞牆
 ├── match.splitByWeight.test.ts       # v2 差額依比例分回
+├── match.noRequest.test.ts           # 沒有要求的乘客不提出 pitch
 ├── hsinchuMatchFare.test.ts          # 新竹跳表分帳
 ├── corridor.test.ts                  # 走廊與步行圈
 └── ...

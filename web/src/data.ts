@@ -79,7 +79,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     luggageCount: 1,
     accessibility: false,
     extraDemand: 'Time first. Will pay extra to stay on time.',
-    priority: 'time',
+    priority: null,
     extraPay: true,
     privateFloor: {
       maxFare: 480,
@@ -101,7 +101,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     luggageCount: 1,
     accessibility: false,
     extraDemand: 'Price first.',
-    priority: 'price',
+    priority: null,
     extraPay: false,
     privateFloor: {
       maxFare: 280,
@@ -123,7 +123,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     luggageCount: 2,
     accessibility: false,
     extraDemand: 'Large luggage. Needs trunk.',
-    priority: 'comfort',
+    priority: null,
     extraPay: false,
     privateFloor: {
       maxFare: 320,
@@ -145,7 +145,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     luggageCount: 0,
     accessibility: false,
     extraDemand: 'Keep the detour short. Can walk to a meetup.',
-    priority: 'direct',
+    priority: null,
     extraPay: false,
     privateFloor: {
       maxFare: 260,
