@@ -141,8 +141,9 @@ describe('hsinchu corridor fares', () => {
     expect(record.status).toBe('settled')
     expect(yuR?.outcome).toBe('share')
     expect(chiangR?.outcome).toBe('share')
-    expect(yuR?.finalWalkMin).toBeGreaterThanOrEqual(5)
-    expect(chiangR?.finalWalkMin).toBeGreaterThanOrEqual(5)
+    // 門較遠，走廊計畫的步行較長。v2 的 comfort pitch 可以再少走 1 分。
+    expect(yuR?.v1.walkMin).toBeGreaterThanOrEqual(5)
+    expect(chiangR?.v1.walkMin).toBeGreaterThanOrEqual(5)
     expect(yuR?.v1.soloFare).toBe(125)
     expect(chiangR?.v1.soloFare).toBe(125)
     expect(yuR?.finalFare).toBe(90)

@@ -84,14 +84,15 @@ describe('v2WithinWalls 撞牆時不採用', () => {
   })
 
   it('多付 8 元會不低於獨乘，此人的 pitch 不採用', () => {
+    // 第一人多付 8 元，第二人少付 8 元，沒有差額可分回。
     const v1 = [slice({ fare: 195 }), slice({ fare: 120 })]
-    const { slices, held } = v2WithinWalls(v1, [TIME, TIME], [walls(), walls()])
+    const { slices, held } = v2WithinWalls(v1, [TIME, PRICE], [walls(), walls()])
     expect(held[0]).toBe(true)
     expect(slices[0]?.fare).toBe(195)
   })
 
-  it('最後一人吃 residual 後撞牆時，不採用另一份會動車資的 pitch', () => {
-    // 第一人要便宜 8 元。差額由最後一人付。最後一人原本已接近獨乘價，所以撞牆。
+  it('差額分回後仍撞牆時，不採用另一份會動車資的 pitch', () => {
+    // 第一人要便宜 8 元。差額依比例分回，第二人多付。第二人原本已接近獨乘價，所以撞牆。
     const v1 = [slice({ fare: 140 }), slice({ fare: 195 })]
     const { slices, held } = v2WithinWalls(v1, [PRICE, COMFORT], [walls(), walls()])
     expect(held[0]).toBe(true)
@@ -100,6 +101,35 @@ describe('v2WithinWalls 撞牆時不採用', () => {
       expect(item.fare).toBeLessThan(v1[index]!.soloFare)
     }
     expect(fareSum(slices)).toBe(fareSum(v1))
+  })
+})
+
+describe('v2WithinWalls 差額依比例分回', () => {
+  it('願意多付的人不會因為排在最後而少付', () => {
+    // A 要準時、願意多付。B 的 pitch 會撞牆，不採用。C 要少走路、願意多付。
+    const v1 = [slice({ fare: 112 }), slice({ fare: 112, walkMin: 1 }), slice({ fare: 111 })]
+    const { slices, held } = v2WithinWalls(
+      v1,
+      [TIME, PRICE, COMFORT],
+      [walls(), walls({ maxWalkMin: 1 }), walls()],
+    )
+    expect(held).toEqual([false, true, false])
+    expect(fareSum(slices)).toBe(335)
+    expect(slices.map((item) => item.fare)).toEqual([114, 107, 114])
+    // 要了東西的人比 v1 多付，讓出空間的人比 v1 少付。
+    expect(slices[0]!.fare).toBeGreaterThan(112)
+    expect(slices[2]!.fare).toBeGreaterThan(111)
+    expect(slices[1]!.fare).toBeLessThan(112)
+  })
+
+  it('排序改變時，每個人的車資不變', () => {
+    const v1 = [slice({ fare: 150 }), slice({ fare: 120 }), slice({ fare: 90 })]
+    const pitches = [TIME, PRICE, COMFORT]
+    const forward = v2WithinWalls(v1, pitches, [walls(), walls(), walls()]).slices.map((item) => item.fare)
+    const backward = v2WithinWalls([...v1].reverse(), [...pitches].reverse(), [walls(), walls(), walls()])
+      .slices.map((item) => item.fare)
+      .reverse()
+    expect(backward).toEqual(forward)
   })
 })
 

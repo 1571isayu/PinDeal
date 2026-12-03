@@ -44,17 +44,23 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
   1. **結構化需求**：每個 Agent 把乘客需求整理成 pack
   2. **Arbiter v1**：提出第一版方案
   3. **算分 + 一份 pitch**：每個 Agent 依牆打分，並送出一份 surplus pitch（一個要推的軸 + 一個願意讓的軸）
-  4. **Arbiter v2**：沿 pitch 移動剩餘利益，提出第二版方案
+  4. **Arbiter v2**：沿 pitch 移動剩餘利益，提出第二版方案。會讓任何人撞牆的 pitch 不採用
   5. **再算分**：只重新打分，不寫新的 pitch
-  6. **Host 收尾**：多數決 → 撞牆踢出 → 剩下的人靜默重算（沒有第三輪討論）
+  6. **Host 收尾**：多數決採用 v1 或 v2（沒有第三輪討論）
+- **v1 與 v2 都必須符合每個人的牆**：
+  - v1：步行在各人的 Max walk 內、乘車時間在 Extra time 內、車資是獨乘價的 72%
+  - v2：先套用全部 pitch，有人撞牆就不採用一份 pitch 再重算，直到沒有人撞牆；全部不採用時 v2 等於 v1
+  - 所以多數決只是在兩個大家都能接受的方案裡選，不會因為多數人想要 v2 而犧牲少數人
 - 多數門檻：2 人要 2 票，3 人要 2 票，4 人要 3 票。沒過就保留 v1
+- 定案後仍會再檢查一次牆，撞牆的人改成獨乘、剩下的人重算。這是最後的保險，正常情況不會發生
 - 優先順序決定 pitch：time → 推 ontime / 讓 fare；price → 推 fare / 讓 walk；comfort → 推 walk / 讓 fare；direct → 推 ride / 讓 fare
 
 ### 新竹跳表與分帳
 - 每人獨乘價依新竹計程車跳表：起跳 NT$100 / 1.25 km，之後每 200 m NT$5；低速延滯每 80 秒 NT$5
 - 共乘總額 = 0.72 × 所有人獨乘價總和
-- 依獨乘價比例拆分，再依 v2 pitch 微調；最後一位乘客吸收 residual
-- 被踢出的人付自己的獨乘價；團內只剩 1 人時解散，全員獨乘
+- 依獨乘價比例拆分（v1），再依 v2 pitch 微調：要準時、少走路、少坐車的人多付，想省錢的人少付
+- 微調後總額如果對不上，差額依 v1 車資比例分給全部乘客，不是全部丟給最後一人。所以要了東西的人不會因為排在最後而反而少付
+- 共乘失敗（步行圈沒有交集、或只剩 1 人）時全員獨乘，付自己的獨乘價
 
 ### 乘客畫面（Pay / Track）
 - **Matching**：只顯示自己 Agent 的英文協商過程（theater）
@@ -73,7 +79,7 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 - 獨立頁面 `/agent-theater/`，乘客 App 沒有入口
 - 每 2 秒讀 `GET /api/match`，團檔沒變就不重畫
 - 等待中的乘客顯示成 Agent A / B / C / D（不顯示 username）
-- 白色泡泡：User Agent 送出的 pitch 與分數；紫色區塊：Arbiter mind（算跳表、拆帳、多數、踢人）
+- 白色泡泡：User Agent 送出的 pitch 與分數；紫色區塊：Arbiter mind（算跳表、拆帳、不採用會撞牆的 pitch、多數決）
 
 ## 架構
 
@@ -103,7 +109,7 @@ PinDeal/
 │       ├── labels.ts                 # 乘客畫面英文文案
 │       ├── judgeMain.ts              # 評審劇場頁入口（輪詢團檔）
 │       ├── engine/
-│       │   ├── match.ts              # 成交引擎 runMatch：v1 / pitch / v2 / 多數 / 牆踢
+│       │   ├── match.ts              # 成交引擎 runMatch：v1 / pitch / v2（守牆）/ 多數決
 │       │   ├── shareRoute.ts         # 共乘路線規劃（走廊 + 各人扣點）
 │       │   ├── corridor.ts           # 步行圈交集、點投影到走廊
 │       │   ├── taxiTariff.ts         # 新竹計程車跳表
@@ -139,7 +145,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 34 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 36 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
@@ -150,6 +156,8 @@ web/server/
 web/src/engine/
 ├── match.test.ts                     # 成交流程與牆踢
 ├── match.adopt.test.ts               # v1 / v2 多數決
+├── match.v2Walls.test.ts             # v1 與 v2 都不讓任何人撞牆
+├── match.splitByWeight.test.ts       # v2 差額依比例分回
 ├── hsinchuMatchFare.test.ts          # 新竹跳表分帳
 ├── corridor.test.ts                  # 走廊與步行圈
 └── ...
@@ -169,8 +177,9 @@ web/src/engine/
 
 ### 設計決策
 
-- **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數、踢人都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。
+- **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數決都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。
 - **乘客不上場**：乘客不議價、不投票、不選軸。只在配對前設好牆，然後等結果。協商由 Agent 代替。
+- **牆比多數決優先**：每一版方案都要先符合所有人的牆，才拿去投票。多數決只能在合法方案之間選，不能用來推翻某個人的底線。
 - **保留步行圈，不做門到門**：上車與下車兩端都保留 Max walk，Agent 才有「步行」這個軸可以交換。改成門到門接送就會變成一般共乘，失去步行牆。
 - **每人只帶走自己的切片**：Matching / Pay / Track 都只讀這位乘客的欄位（`matchView.ts`）。同伴點位只用本畫面的計數標示，不洩露誰是誰、誰在哪下車。
 - **團檔不放進 `public/`**：`storage/` 在 repo 根目錄，避免被 Vite 當成靜態檔送出。
@@ -215,18 +224,6 @@ npm test        # Vitest
 npm run lint    # oxlint
 npm run build   # TypeScript 型別檢查 + 打包
 ```
-
-## 團隊
-
-<!-- 請補上組員名稱 -->
-- **（姓名）** — [github.com/1571isayu](https://github.com/1571isayu)
-- **（姓名）** — [github.com/mdtsai456](https://github.com/mdtsai456)
-
-## 使用的AI輔助
-
-<!-- 請確認實際使用的工具 -->
-- Claude Code from Anthropic
-- OpenRouter（App 內 theater 潤飾）
 
 ---
 

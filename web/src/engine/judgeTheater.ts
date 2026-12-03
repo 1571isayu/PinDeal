@@ -98,7 +98,7 @@ function settledThread(record: MatchRecord): JudgeBlock[] {
         `${countWord(ordered.length)} pitches in. Move surplus on each axis, take each give.`,
         heldCopy(ordered),
         `${ordered.map((rider) => sliceDeltaCopy(rider)).filter((part) => part.length > 0).join('. ')}.`,
-        `Last slice eats residual so the meter stays NT$${meter}.`,
+        `Gap after pitches is split by v1 fare share so the meter stays NT$${meter}.`,
         `Adopted fares: ${ordered.map((rider) => `${rider.riderId} NT$${rider.v2.fare}`).join(' · ')}.`,
       ],
     },

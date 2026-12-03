@@ -390,13 +390,37 @@ function draftV2(v1: OfferSlice[], pitches: Pitch[], held: boolean[], totalMeter
     if (held[index] || !pitch) return { ...slice }
     return applyPitch(slice, pitch)
   })
-  // 最後一人吃 residual，車資總和保持等於 totalMeter。
-  const lastIndex = slices.length - 1
-  const last = slices[lastIndex]
-  if (!last) return slices
-  const head = slices.slice(0, -1).reduce((acc, slice) => acc + slice.fare, 0)
-  slices[lastIndex] = { ...last, fare: totalMeter - head }
-  return slices
+  // 車資總和必須等於 totalMeter。差額依 v1 車資比例分給全部乘客，不只給最後一人。
+  const diff = totalMeter - slices.reduce((acc, slice) => acc + slice.fare, 0)
+  const shares = splitByWeight(diff, v1.map((slice) => slice.fare))
+  return slices.map((slice, index) => ({ ...slice, fare: slice.fare + (shares[index] ?? 0) }))
+}
+
+// 依 weight 比例把 amount 分成整數。總和一定等於 amount。
+// 四捨五入後剩下的差額，給捨入誤差最大的人（最大餘數法）。
+export function splitByWeight(amount: number, weights: number[]): number[] {
+  const weightSum = weights.reduce((acc, weight) => acc + weight, 0)
+  if (amount === 0 || weights.length === 0) return weights.map(() => 0)
+  const exact = weights.map((weight) =>
+    weightSum > 0 ? (amount * weight) / weightSum : amount / weights.length,
+  )
+  const shares = exact.map((value) => Math.round(value))
+  let left = amount - shares.reduce((acc, share) => acc + share, 0)
+  const step = Math.sign(left)
+  while (left !== 0) {
+    let pick = 0
+    let best = -Infinity
+    exact.forEach((value, index) => {
+      const gap = (value - (shares[index] ?? 0)) * step
+      if (gap > best) {
+        best = gap
+        pick = index
+      }
+    })
+    shares[pick] = (shares[pick] ?? 0) + step
+    left -= step
+  }
+  return shares
 }
 
 function firstFareMover(pitches: Pitch[], held: boolean[]): number {
