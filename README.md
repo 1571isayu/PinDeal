@@ -93,9 +93,12 @@ PinDeal/
 ├── AGENTS.md                         # 開發規範與已鎖定的產品決策
 ├── web/
 │   ├── vite.config.ts                # Vite 設定（含 Match API plugin）
-│   ├── vite.match-plugin.ts          # Match API：login / join / match / reset
+│   ├── vite.match-plugin.ts          # 開發模式：把 API 掛在 Vite dev server 上
 │   ├── .env.example                  # OPENROUTER_API_KEY、VITE_GOOGLE_MAPS_API_KEY
 │   ├── server/
+│   │   ├── index.ts                  # 正式模式 server：API + 打包後的前端 + 評審頁（npm start）
+│   │   ├── api.ts                    # Match API：login / join / match / reset（開發與正式共用）
+│   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
 │   │   ├── users.ts                  # SQLite 帳號（只存 id + username，種子 4 人）
 │   │   ├── matchStore.ts             # 團檔讀寫、加入、閒置成團、flushHold
 │   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
@@ -150,7 +153,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 37 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 40 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
@@ -158,6 +161,8 @@ web/server/
 ├── matchStore.full.test.ts           # 滿 4 人與重新加入
 ├── matchStore.geometry.test.ts       # 步行圈交集與 walk_circles_miss
 └── users.test.ts                     # 帳號種子與登入
+├── api.test.ts                       # API 路由：登入、配對、reset
+├── index.test.ts                     # 正式 server：靜態檔、評審頁、路徑安全
 web/src/engine/
 ├── match.test.ts                     # 成交流程與牆踢
 ├── match.adopt.test.ts               # v1 / v2 多數決
@@ -175,7 +180,7 @@ web/src/engine/
 |------|------|
 | UI | React 19 + TypeScript + React Router（手機優先，桌面顯示手機框） |
 | 地圖 | Leaflet；Google Maps（選點、路徑，可選） |
-| 後端 | Vite middleware 提供 Match API |
+| 後端 | Node `http` server（`server/index.ts`）；開發時同一套 API 掛在 Vite 上 |
 | 資料 | SQLite（`better-sqlite3`，只存帳號）+ JSON 團檔 |
 | LLM | OpenRouter（`openrouter/auto`，可選，只潤飾 theater） |
 | 測試 | Vitest |
@@ -194,7 +199,7 @@ web/src/engine/
 ## 系統需求
 
 * **執行環境**
-    * **Node.js**：建議 22 LTS 或以上（Vite 8 需要較新的 Node.js）
+    * **Node.js**：22.18 或以上（server 直接執行 TypeScript，需要 Node 內建的型別剝除）
     * **瀏覽器**：Chrome / Safari / Edge 等現代瀏覽器；手機可直接開啟，桌面瀏覽器會顯示手機框
 * **可選的 API key**（放在 `web/.env`，不要 commit 進 git）
     * `OPENROUTER_API_KEY`：需求結構化與 theater 潤飾
@@ -221,6 +226,17 @@ npm run dev
 4. 評審開 `<Network URL>/agent-theater/` 看 Agent 與 Arbiter 的協商
 
 > 注意：第二個 Vite 有自己的 `storage/`，不會共用同一團。請大家連同一台主機。
+
+### 正式模式（不用 Vite）
+
+```bash
+cd web
+npm run build   # 打包前端到 web/dist
+npm start       # 啟動 server，預設 http://localhost:3000
+```
+
+- 一個 Node server 同時提供 API、乘客 App、評審頁（`/agent-theater/`）
+- 埠號用環境變數 `PORT` 改；`web/.env` 會自動讀入
 
 ### 執行測試
 

@@ -1,6 +1,9 @@
 {
   "name": "web",
   "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -8,7 +11,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node --env-file-if-exists=.env server/index.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

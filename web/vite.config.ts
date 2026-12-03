@@ -16,6 +16,18 @@ export default defineConfig(({ mode }) => {
     ssr: {
       external: ['better-sqlite3'],
     },
+    build: {
+      rollupOptions: {
+        input: {
+          main: 'index.html',
+          // 評審頁的 script。固定檔名，server/index.ts 才找得到。見 server/theaterPage.ts。
+          judge: 'src/judgeMain.ts',
+        },
+        output: {
+          entryFileNames: (chunk) => (chunk.name === 'judge' ? 'assets/judge.js' : 'assets/[name]-[hash].js'),
+        },
+      },
+    },
     test: {
       include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     },

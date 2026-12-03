@@ -20,21 +20,24 @@
 
 ---
 
-## 第 0 步：安全
+## 第 0 步：安全（key 已從檔案移除；撤銷由 key 擁有者決定）
 
-- [ ] 撤銷 `HackMeiChuPlan/index.html` 裡外洩的 OpenRouter key，從檔案刪除
-- [ ] 確認 repo 沒有其他 key（`git grep -n "sk-"`）
+- [ ] 撤銷外洩的 OpenRouter key（key 擁有者處理）
+- [x] 從 `HackMeiChuPlan/index.html` 刪除 key
+- [x] 確認 repo 沒有其他 key
 
 **完成條件：** 舊 key 失效；repo 裡沒有任何 key。
 
-## 第 1 步：後端從 Vite 拆出來
+## 第 1 步：後端從 Vite 拆出來 ✅
 
 **為什麼先做：** 現在 API 掛在 Vite dev server 上（`vite.match-plugin.ts`），只能在開發模式跑，不能部署。後面每一步都會改後端，所以先拆。
 
-- [ ] 新增獨立的 Node server（例如 `web/server/index.ts`），提供現有 4 個 API：`/api/login`、`/api/match/join`、`/api/match`、`/api/match/reset`
-- [ ] `matchStore.ts`、`users.ts` 不改，只換掛載的地方
-- [ ] 開發時 Vite 把 `/api` proxy 到這個 server
-- [ ] `npm run build` 後，同一個 server 也送出打包好的前端
+- [x] API 抽成 `web/server/api.ts`（`createApi`），開發與正式共用
+- [x] 新增獨立的 Node server `web/server/index.ts`：API + 打包後的前端 + 評審頁；`npm start`
+- [x] `matchStore.ts`、`users.ts` 不改，只換掛載的地方
+- [x] 開發時 `vite.match-plugin.ts` 掛同一個 `createApi`，`npm run dev` 照舊（不用 proxy，少一個 process）
+- [x] 評審頁 script 打包成固定檔名 `assets/judge.js`，server 送出評審頁時換掉 script 路徑
+- [x] 測試：`theaterPage.test.ts`、`api.test.ts`、`index.test.ts`
 
 **完成條件：** 不用 Vite dev server 也能跑整個流程；現有測試全過。
 
