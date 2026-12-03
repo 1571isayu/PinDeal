@@ -133,10 +133,13 @@ function settledView(
   }
 }
 
+// 同一個門口的人 t 相同。浮點誤差內的差距當成相同，再用團內代號排。
+const SAME_T = 1e-9
+
 function onOwnRide(item: Pick<SpineStop, 't'>, ownBoard: Pick<SpineStop, 't'>, ownAlight: Pick<SpineStop, 't'>): boolean {
   const lo = Math.min(ownBoard.t, ownAlight.t)
   const hi = Math.max(ownBoard.t, ownAlight.t)
-  return item.t >= lo && item.t <= hi
+  return item.t >= lo - SAME_T && item.t <= hi + SAME_T
 }
 
 function placedStop(
@@ -167,7 +170,7 @@ function numberStops(items: Omit<SpineStop, 'order'>[]): SpineStop[] {
 
 function sortStops(items: Omit<SpineStop, 'order'>[]): Omit<SpineStop, 'order'>[] {
   return [...items].sort((left, right) => {
-    if (left.t !== right.t) return left.t - right.t
+    if (Math.abs(left.t - right.t) > SAME_T) return left.t - right.t
     return left.riderId.localeCompare(right.riderId)
   })
 }

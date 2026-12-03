@@ -1,15 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cloneRider } from '../src/data.ts'
-import { usernameForRider, runMatch, type MatchRecord } from '../src/engine/match.ts'
+import { usernameForRider, runMatch } from '../src/engine/match.ts'
 import { isMatchReady } from '../src/engine/matchView.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
-import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter } from './matchStore.ts'
+import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter, openMatchStore, type MatchStore } from './matchStore.ts'
+import { seedMatch } from './matchStore.testUtil.ts'
 
-const REAL_MATCH_FILE = `${path.sep}storage${path.sep}matches${path.sep}current.json`
 const T0 = Date.parse('2026-09-20T00:00:00.000Z')
 
 function isoAt(ms: number): string {
@@ -64,22 +61,20 @@ function farJoin(id: RiderId): MatchJoinBody {
 }
 
 describe('matchStore', () => {
-  let dir: string
-  let filePath: string
+  let store: MatchStore
 
   beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'sharemeter-match-'))
-    filePath = path.join(dir, 'current.json')
+    store = openMatchStore(':memory:')
   })
 
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true })
+    store.close()
   })
 
   it('無檔時回空的 collecting，且不寫真實團檔', () => {
-    const record = readMatch(filePath)
+    const record = readMatch(store)
     expect(record).toEqual({
-      id: 'current',
+      id: '',
       status: 'collecting',
       adopted: 'solo',
       joins: [],
@@ -87,21 +82,19 @@ describe('matchStore', () => {
       sharePlan: null,
       lastJoinAt: null,
     })
-    expect(existsSync(filePath)).toBe(false)
-    expect(filePath.includes(REAL_MATCH_FILE)).toBe(false)
-    expect(path.basename(dir).startsWith('sharemeter-match-')).toBe(true)
+    expect((store.prepare('SELECT COUNT(*) AS n FROM matches').get() as { n: number }).n).toBe(0)
   })
 
   it('1 人 join 是 collecting，只存 joins，不寫空白 rider', async () => {
     const body = joinBody('A')
-    const record = await joinMatch(filePath, body, { nowMs: T0 })
+    const record = await joinMatch(store, body, { nowMs: T0 })
     expect(record.status).toBe('collecting')
     expect(record.adopted).toBe('solo')
     expect(record.riders).toEqual([])
     expect(record.sharePlan).toBeNull()
     expect(record.lastJoinAt).toBe(isoAt(T0))
     expect(record.joins).toEqual([body])
-    const saved = JSON.parse(readFileSync(filePath, 'utf8')) as MatchRecord
+    const saved = readMatch(store)
     expect(saved.riders).toEqual([])
     expect(saved.joins).toHaveLength(1)
     expect(JSON.stringify(saved)).not.toContain('"finalFare": 0')
@@ -111,9 +104,7 @@ describe('matchStore', () => {
   })
 
   it('舊 collecting 空白 riders 讀檔時升成 joins 並丟掉 riders', () => {
-    writeFileSync(
-      filePath,
-      JSON.stringify({
+    seedMatch(store, ({
         id: 'current',
         status: 'collecting',
         adopted: 'solo',
@@ -129,7 +120,7 @@ describe('matchStore', () => {
         ],
       }),
     )
-    const record = readMatch(filePath)
+    const record = readMatch(store)
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(1)
     expect(record.joins[0]?.username).toBe('Yu')
@@ -141,8 +132,8 @@ describe('matchStore', () => {
   })
 
   it('2 人兩端圈有交集仍 collecting，lastJoinAt 為第 2 人時間', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    const record = await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    const record = await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
     expect(record.status).toBe('collecting')
     expect(record.riders).toEqual([])
     expect(record.joins).toHaveLength(2)
@@ -151,9 +142,9 @@ describe('matchStore', () => {
   })
 
   it('collecting 團 2 人再加入第 3 人仍 collecting', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
-    const record = await joinMatch(filePath, joinBody('C'), { nowMs: T0 + 2000 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
+    const record = await joinMatch(store, joinBody('C'), { nowMs: T0 + 2000 })
     expect(record.status).toBe('collecting')
     expect(record.riders).toEqual([])
     expect(record.joins).toHaveLength(3)
@@ -162,10 +153,10 @@ describe('matchStore', () => {
   })
 
   it('同帳號再 join 更新內容但不重設 lastJoinAt', async () => {
-    const first = await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
+    const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
     const again = joinBody('A')
     again.routePage = { ...again.routePage, notes: 'updated notes' }
-    const record = await joinMatch(filePath, again, { nowMs: T0 + 4000 })
+    const record = await joinMatch(store, again, { nowMs: T0 + 4000 })
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(1)
     expect(record.joins[0]?.routePage.notes).toBe('updated notes')
@@ -174,13 +165,13 @@ describe('matchStore', () => {
   })
 
   it('圈不合回 409 walk_circles_miss，團檔不變', async () => {
-    const first = await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await expect(joinMatch(filePath, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
+    const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await expect(joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
       status: 409,
       error: 'walk_circles_miss',
     })
-    expect(readMatch(filePath)).toEqual(first)
-    expect(readMatch(filePath).lastJoinAt).toBe(isoAt(T0))
+    expect(readMatch(store)).toEqual(first)
+    expect(readMatch(store).lastJoinAt).toBe(isoAt(T0))
   })
 
   it('已成交的同一帳號再 join 開新團，不報 match_full', async () => {
@@ -191,10 +182,10 @@ describe('matchStore', () => {
         routePage: pageFromDemand(cloneRider(id)),
       })),
     )
-    writeFileSync(filePath, JSON.stringify(four))
+    seedMatch(store, (four))
     const again = joinBody('A')
     again.routePage = { ...again.routePage, notes: 'new dropoff run' }
-    const record = await joinMatch(filePath, again, { nowMs: T0 })
+    const record = await joinMatch(store, again, { nowMs: T0 })
     expect(record.status).toBe('collecting')
     expect(record.riders).toEqual([])
     expect(record.joins).toHaveLength(1)
@@ -208,9 +199,9 @@ describe('matchStore', () => {
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
       { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
     ])
-    writeFileSync(filePath, JSON.stringify(settled))
-    expect(readMatch(filePath).status).toBe('settled')
-    const next = await joinMatch(filePath, joinBody('C'), { nowMs: T0 })
+    seedMatch(store, (settled))
+    expect(readMatch(store).status).toBe('settled')
+    const next = await joinMatch(store, joinBody('C'), { nowMs: T0 })
     expect(next.status).toBe('collecting')
     expect(next.riders).toEqual([])
     expect(next.joins).toHaveLength(1)
@@ -220,12 +211,12 @@ describe('matchStore', () => {
   })
 
   it('四人在同一 idle 內依序 join：第 1–3 人 collecting，第 4 人成交', async () => {
-    const first = await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
+    const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
     expect(first.status).toBe('collecting')
-    const second = await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
+    const second = await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
     expect(second.status).toBe('collecting')
     expect(second.riders).toEqual([])
-    const third = await joinMatch(filePath, joinBody('C'), { nowMs: T0 + 2000 })
+    const third = await joinMatch(store, joinBody('C'), { nowMs: T0 + 2000 })
     expect(third.status).toBe('collecting')
     expect(third.joins).toHaveLength(3)
     expect(third.riders).toEqual([])
@@ -236,7 +227,7 @@ describe('matchStore', () => {
         routePage: pageFromDemand(cloneRider(id)),
       })),
     )
-    const fourth = await joinMatch(filePath, joinBody('D'), { nowMs: T0 + 3000 })
+    const fourth = await joinMatch(store, joinBody('D'), { nowMs: T0 + 3000 })
     expect(fourth.status).toBe(engine.status)
     expect(['settled', 'solo']).toContain(fourth.status)
     expect(fourth.riders).toHaveLength(4)
@@ -244,19 +235,19 @@ describe('matchStore', () => {
     expect(fourth.lastJoinAt).toBeNull()
   })
 
-  it('reset 刪團檔並回空 collecting', async () => {
-    await joinMatch(filePath, joinBody('A'))
-    expect(existsSync(filePath)).toBe(true)
-    resetMatch(filePath)
-    expect(existsSync(filePath)).toBe(false)
-    expect(readMatch(filePath).status).toBe('collecting')
-    expect(readMatch(filePath).riders).toEqual([])
+  it('reset 刪掉全部的團並回空 collecting', async () => {
+    await joinMatch(store, joinBody('A'))
+    expect(readMatch(store).joins).toHaveLength(1)
+    resetMatch(store)
+    expect((store.prepare('SELECT COUNT(*) AS n FROM matches').get() as { n: number }).n).toBe(0)
+    expect(readMatch(store).status).toBe('collecting')
+    expect(readMatch(store).riders).toEqual([])
   })
 
   it('有 key 時只覆寫 theater，成交欄位仍跟 runMatch', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
-    await joinMatch(filePath, joinBody('C'), { nowMs: T0 + 2000 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
+    await joinMatch(store, joinBody('C'), { nowMs: T0 + 2000 })
     const engine = runMatch(
       (['A', 'B', 'C', 'D'] as const).map((id) => ({
         username: usernameForRider(id),
@@ -274,7 +265,7 @@ describe('matchStore', () => {
         'Your fare is NT$1.',
       ])
     }
-    const record = await joinMatch(filePath, joinBody('D'), {
+    const record = await joinMatch(store, joinBody('D'), {
       apiKey: 'test-key',
       rewriteTheaters,
       nowMs: T0 + 3000,
@@ -301,16 +292,16 @@ describe('matchStore', () => {
       called = true
       return []
     }
-    await joinMatch(filePath, joinBody('A'), { rewriteTheaters, nowMs: T0 })
-    await joinMatch(filePath, joinBody('B'), { rewriteTheaters, nowMs: T0 + 1000 })
-    await joinMatch(filePath, joinBody('C'), { rewriteTheaters, nowMs: T0 + 2000 })
-    await joinMatch(filePath, joinBody('D'), { rewriteTheaters, nowMs: T0 + 3000 })
+    await joinMatch(store, joinBody('A'), { rewriteTheaters, nowMs: T0 })
+    await joinMatch(store, joinBody('B'), { rewriteTheaters, nowMs: T0 + 1000 })
+    await joinMatch(store, joinBody('C'), { rewriteTheaters, nowMs: T0 + 2000 })
+    await joinMatch(store, joinBody('D'), { rewriteTheaters, nowMs: T0 + 3000 })
     expect(called).toBe(false)
   })
 
   it('t=0 join Yu，t=4999 flush 仍 collecting', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    const record = await flushHold(filePath, { nowMs: T0 + 4_999 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    const record = await flushHold(store, { nowMs: T0 + 4_999 })
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(1)
     expect(record.riders).toEqual([])
@@ -318,11 +309,11 @@ describe('matchStore', () => {
   })
 
   it('t=0 join Yu，t=5000 flush 成一人 solo，可進 Pay', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
     const solo = runMatch([
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
     ])
-    const record = await flushHold(filePath, { nowMs: T0 + 5_000 })
+    const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yu')
@@ -332,15 +323,15 @@ describe('matchStore', () => {
   })
 
   it('Yu 後 Lin 在 t=1000，t=6000 flush 對兩人 runMatch', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
     const engine = runMatch([
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
       { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
     ])
-    const stillOpen = await flushHold(filePath, { nowMs: T0 + 1000 + 4_999 })
+    const stillOpen = await flushHold(store, { nowMs: T0 + 1000 + 4_999 })
     expect(stillOpen.status).toBe('collecting')
-    const record = await flushHold(filePath, { nowMs: T0 + 6_000 })
+    const record = await flushHold(store, { nowMs: T0 + 6_000 })
     expect(record.status).toBe(engine.status)
     expect(['settled', 'solo']).toContain(record.status)
     expect(record.riders).toHaveLength(2)
@@ -349,26 +340,26 @@ describe('matchStore', () => {
   })
 
   it('圈不合不重設時鐘，t=5000 flush 仍只結 Yu', async () => {
-    const first = await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await expect(joinMatch(filePath, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
+    const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await expect(joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
       error: 'walk_circles_miss',
     })
-    expect(readMatch(filePath).lastJoinAt).toBe(first.lastJoinAt)
-    const record = await flushHold(filePath, { nowMs: T0 + 5_000 })
+    expect(readMatch(store).lastJoinAt).toBe(first.lastJoinAt)
+    const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yu')
   })
 
   it('兩人 idle 到期後第 3 人開新團', async () => {
-    await joinMatch(filePath, joinBody('A'), { nowMs: T0 })
-    await joinMatch(filePath, joinBody('B'), { nowMs: T0 + 1000 })
-    const chiang = await joinMatch(filePath, joinBody('C'), { nowMs: T0 + 20_000 })
+    await joinMatch(store, joinBody('A'), { nowMs: T0 })
+    await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
+    const chiang = await joinMatch(store, joinBody('C'), { nowMs: T0 + 20_000 })
     expect(chiang.status).toBe('collecting')
     expect(chiang.joins).toHaveLength(1)
     expect(chiang.joins[0]?.username).toBe('Chiang')
     expect(chiang.riders).toEqual([])
-    expect(readMatch(filePath).joins.map((join) => join.username)).toEqual(['Chiang'])
+    expect(readMatch(store).joins.map((join) => join.username)).toEqual(['Chiang'])
   })
 
   it('搜尋到的地點（不在 data.ts 裡）直接存在需求裡，flushHold 可 settle', async () => {
@@ -380,9 +371,7 @@ describe('matchStore', () => {
       lng: 120.9924295,
     }
     const demand = { ...cloneRider('D'), destination: osmDrop }
-    writeFileSync(
-      filePath,
-      JSON.stringify({
+    seedMatch(store, ({
         id: 'current',
         status: 'collecting',
         adopted: 'solo',
@@ -398,7 +387,7 @@ describe('matchStore', () => {
         lastJoinAt: isoAt(T0),
       }),
     )
-    const record = await flushHold(filePath, { nowMs: T0 + 5_000 })
+    const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yang')
@@ -407,9 +396,7 @@ describe('matchStore', () => {
 
   it('4 人 collecting 舊檔 flush 先成交', async () => {
     const joins = (['A', 'B', 'C', 'D'] as const).map((id) => joinBody(id))
-    writeFileSync(
-      filePath,
-      JSON.stringify({
+    seedMatch(store, ({
         id: 'current',
         status: 'collecting',
         adopted: 'solo',
@@ -419,10 +406,10 @@ describe('matchStore', () => {
         lastJoinAt: isoAt(T0),
       }),
     )
-    const record = await flushHold(filePath, { nowMs: T0 })
+    const record = await flushHold(store, { nowMs: T0 })
     expect(['settled', 'solo']).toContain(record.status)
     expect(record.riders).toHaveLength(4)
     expect(record.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Chiang', 'Yang'])
-    expect(readMatch(filePath).status).toBe(record.status)
+    expect(readMatch(store).status).toBe(record.status)
   })
 })

@@ -86,7 +86,7 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 
 ### 評審用 Agent 劇場
 - 獨立頁面 `/agent-theater/`，乘客 App 沒有入口
-- 每 2 秒讀 `GET /api/match`，團檔沒變就不重畫
+- 每 2 秒讀 `GET /api/match/judge`（最新一團的完整資料），沒變就不重畫
 - 等待中的乘客顯示成 Agent A / B / C / D（不顯示 username）
 - 白色泡泡：User Agent 送出的 pitch 與分數；紫色區塊：Arbiter mind（算跳表、拆帳、不採用會撞牆的 pitch、多數決）
 
@@ -101,10 +101,11 @@ PinDeal/
 │   ├── .env.example                  # OPENROUTER_API_KEY、VITE_GOOGLE_MAPS_API_KEY
 │   ├── server/
 │   │   ├── index.ts                  # 正式模式 server：API + 打包後的前端 + 評審頁（npm start）
-│   │   ├── api.ts                    # API：register / login / logout / me / join / match / reset（開發與正式共用）
+│   │   ├── api.ts                    # API：register / login / logout / me / join / match / match/judge / reset（開發與正式共用）
 │   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
 │   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token、上次的設定；種子 4 個 demo 帳號
-│   │   ├── matchStore.ts             # 團檔讀寫、加入、閒置成團、flushHold
+│   │   ├── matchStore.ts             # 團存在 SQLite（每團一列，舊團保留）；加入、閒置成團、flushHold
+│   │   ├── riderView.ts              # 送給乘客前拿掉別人的私人資料（帳號、門口、車資、對話）
 │   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
 │   └── src/
 │       ├── main.tsx                  # App 入口
@@ -152,20 +153,21 @@ PinDeal/
 ├── agent-theater/
 │   └── index.html                    # 評審用 Agent 劇場頁
 ├── storage/
-│   ├── users.sqlite                  # 帳號資料庫（執行時產生）
-│   └── matches/current.json          # 目前這一團的狀態（執行時產生）
+│   ├── users.sqlite                  # 帳號、登入、上次的設定、每一團（執行時產生）
 ├── diagrams/                         # 簡報用架構圖
 ├── HackMeiChuPlan/                   # 產品企劃
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 42 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 44 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
 ├── matchStore.test.ts                # 加入、成團、閒置計時
 ├── matchStore.full.test.ts           # 滿 4 人與重新加入
 ├── matchStore.geometry.test.ts       # 步行圈交集與 walk_circles_miss
+├── matchStore.groups.test.ts         # 很多團同時存在、各自找到自己的團
+├── riderView.test.ts                 # 拿掉別人的資料，地圖仍完全一樣
 ├── users.test.ts                     # 帳號、密碼、token、舊資料庫升級
 ├── api.test.ts                       # API 路由：註冊、登入、登出、配對需登入
 ├── index.test.ts                     # 正式 server：靜態檔、評審頁、路徑安全
@@ -187,7 +189,7 @@ web/src/engine/
 | UI | React 19 + TypeScript + React Router（手機優先，桌面顯示手機框） |
 | 地圖 | Leaflet；Google Maps（選點、路徑，可選） |
 | 後端 | Node `http` server（`server/index.ts`）；開發時同一套 API 掛在 Vite 上 |
-| 資料 | SQLite（`better-sqlite3`：帳號、密碼雜湊、登入 token）+ JSON 團檔 |
+| 資料 | SQLite（`better-sqlite3`）：帳號、密碼雜湊、登入 token、上次的設定、每一團的配對結果 |
 | LLM | OpenRouter（`openrouter/auto`，可選，只潤飾 theater） |
 | 測試 | Vitest |
 | Lint | oxlint |
@@ -196,6 +198,8 @@ web/src/engine/
 
 - **帳號與登入**：密碼用 scrypt 加 salt 雜湊後存放，不存明碼。登入後伺服器發一個 token，存在分頁的 `sessionStorage`，每個請求用 `Authorization: Bearer` 帶上。不用 cookie，因為 cookie 整個瀏覽器共用，demo 需要同一個瀏覽器的 4 個分頁登入 4 個人。加入配對時，帳號名稱以 token 為準，不信任前端送來的名稱。
 - **上下車點存完整地點**：乘客的需求直接存地點的名稱、地址與經緯度，不存代號。任何搜尋到的地址都能用，伺服器也不需要另外登記地點。
+- **很多團可以同時存在**：每一團存成資料庫的一列。新的一團開始時，舊的團保留，已成交的人仍看得到自己的結果。
+- **伺服器只送自己的資料**：`GET /api/match` 只回傳自己所在的團；其他人換成 `peer-A` 這樣的代號，車資、分數、對話、備註都拿掉，門口換成「門口在走廊直線上的位置」（地圖順序不變，但看不到別人的門口）。評審頁用另一個 API 拿完整資料。
 - **團內代號依加入順序**：第 1 個加入的人是 A，第 2 個是 B，跟帳號無關。所以任何帳號都可以加入任何一團。
 
 - **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數決都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。

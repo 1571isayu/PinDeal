@@ -51,7 +51,7 @@
 - [x] 乘客的 `riderId` 改成團內加入順序（第 1 人 A），不再綁帳號
 - [x] demo 帳號保留，密碼留空即可登入
 - [x] 登入頁加上密碼欄與「Create an account」
-- [ ] 之後再做：`/api/match/reset` 仍不需登入；`GET /api/match` 仍回傳整團資料（前端只顯示自己的）。第 5 步改資料庫時一起處理
+- [x] `/api/match/reset` 需要 demo 帳號；`GET /api/match` 只回傳自己的資料（第 5 步完成）
 
 **完成條件：** 新使用者可以註冊、登入；demo 帳號照常可用。
 
@@ -78,13 +78,17 @@
 
 **完成條件：** 可以選任意地址；配對與地圖照常運作。
 
-## 第 5 步：資料庫存團與行程
+## 第 5 步：資料庫存團與行程 ✅
 
 **現在：** 整個系統只有一團，存在 `storage/matches/current.json`。
 
-- [ ] SQLite 新增表：團（match）、加入紀錄（join）、每人結果（rider）
-- [ ] `matchStore.ts` 改讀寫 SQLite；一次可以有很多團
-- [ ] 舊的 `current.json` 不再使用
+- [x] SQLite 新增表：`matches`（每團一列，存整個 `MatchRecord`）、`match_members`（每團有誰）。跟帳號放在同一個資料庫檔
+- [x] `matchStore.ts` 改讀寫 SQLite；新的一團新增一列，舊的團保留
+- [x] 舊的 `current.json` 不再使用；`match_full`（團滿了）拿掉：新的人開新的一團
+- [x] `GET /api/match` 需要登入，只回傳自己所在的團，並拿掉別人的私人資料（`riderView`）；評審頁改讀 `GET /api/match/judge`
+- [x] `POST /api/match/reset` 只有登入的 demo 帳號可以用
+- [x] 測試：拿掉別人資料後，每個人的地圖跟原本完全一樣
+- [ ] 之後再做（第 6 步）：現在「最新的一團」收所有新的人；第 6 步改成依方向與時間分團
 
 **完成條件：** 兩組人可以同時配對，互不影響；行程紀錄保存下來。
 

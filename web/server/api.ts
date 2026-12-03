@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
-import { flushHold, isJoinMatchError, joinMatch, resetMatch } from './matchStore.ts'
+import { emptyMatch, flushHold, isJoinMatchError, joinMatch, openMatchStore, readMatchFor, resetMatch } from './matchStore.ts'
+import { riderView } from './riderView.ts'
 import {
   createSession,
   deleteSession,
@@ -28,10 +29,10 @@ export type ApiHandler = (req: IncomingMessage, res: ServerResponse) => boolean
 // 開發（Vite plugin）與正式（server/index.ts）共用同一個 API。
 export function createApi(options: ApiOptions): ApiHandler {
   mkdirSync(options.storageDir, { recursive: true })
-  const matchFile = path.join(options.storageDir, 'matches', 'current.json')
-  mkdirSync(path.dirname(matchFile), { recursive: true })
+  // 帳號與配對在同一個 SQLite 檔。舊版的 storage/matches/current.json 不再使用。
   const db = openUsersDb(path.join(options.storageDir, 'users.sqlite'))
   seedUsers(db)
+  const matches = openMatchStore(db)
   const { apiKey } = options
 
   return (req, res) => {
@@ -81,15 +82,38 @@ export function createApi(options: ApiOptions): ApiHandler {
       return true
     }
 
+    // 乘客：自己所在的團。其他人的私人資料已拿掉（riderView）。
     if (url === '/api/match' && req.method === 'GET') {
-      void flushHold(matchFile, { apiKey })
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      void flushHold(matches, { apiKey })
+        .then(() => {
+          const record = readMatchFor(matches, user.username)
+          sendJson(res, 200, record ? riderView(record, user.username) : emptyMatch())
+        })
+        .catch(() => sendJson(res, 500, { error: 'match_settle_failed' }))
+      return true
+    }
+
+    // 評審頁：最新一團的完整資料（評審頁只顯示 Agent 代號，不顯示帳號名稱）。
+    if (url === '/api/match/judge' && req.method === 'GET') {
+      void flushHold(matches, { apiKey })
         .then((record) => sendJson(res, 200, record))
         .catch(() => sendJson(res, 500, { error: 'match_settle_failed' }))
       return true
     }
 
+    // demo 用：清掉全部的團。只有登入的 demo 帳號可以用。
     if (url === '/api/match/reset' && req.method === 'POST') {
-      resetMatch(matchFile)
+      const user = userForToken(db, bearerToken(req))
+      if (!user?.isDemo) {
+        sendJson(res, 403, { error: 'demo_only' })
+        return true
+      }
+      resetMatch(matches)
       sendJson(res, 200, { ok: true })
       return true
     }
@@ -105,7 +129,7 @@ export function createApi(options: ApiOptions): ApiHandler {
         try {
           const payload = JSON.parse((await readBody(req)) || '{}') as MatchJoinBody
           const body = { ...payload, username: user.username }
-          const record = await joinMatch(matchFile, body, { apiKey })
+          const record = await joinMatch(matches, body, { apiKey })
           // 加入成功才記住這次的設定。demo 帳號不記。
           if (!user.isDemo) {
             saveLastSetup(db, user.id, {
@@ -114,7 +138,7 @@ export function createApi(options: ApiOptions): ApiHandler {
               dropoff: body.routePage.dropoff,
             })
           }
-          sendJson(res, 200, record)
+          sendJson(res, 200, riderView(record, user.username))
         } catch (error) {
           if (isJoinMatchError(error)) {
             sendJson(res, 409, { error: error.error })

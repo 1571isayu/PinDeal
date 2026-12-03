@@ -132,8 +132,14 @@ describe('createApi 註冊與登出', () => {
 })
 
 describe('createApi 配對流程', () => {
-  it('一開始沒有人在等', async () => {
-    const record = (await (await fetch(`${base}/api/match`)).json()) as MatchRecord
+  it('沒有登入不能看配對', async () => {
+    expect((await fetch(`${base}/api/match`)).status).toBe(401)
+  })
+
+  it('還沒加入任何團時，回空的 collecting 團', async () => {
+    const token = await tokenFor('Yu')
+    const res = await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${token}` } })
+    const record = (await res.json()) as MatchRecord
     expect(record.status).toBe('collecting')
     expect(record.joins).toEqual([])
   })
@@ -164,7 +170,11 @@ describe('createApi 配對流程', () => {
     }
     expect(record?.status).toBe('settled')
     // 團內代號依加入順序：第一個加入的 mia_01 是 A。
-    expect(record?.riders.find((rider) => rider.username === 'mia_01')?.riderId).toBe('A')
+    // 回給 Yang 的資料看不到 mia_01 的帳號名稱。
+    expect(record?.riders.some((rider) => rider.username === 'mia_01')).toBe(false)
+    const mine = await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${miaToken}` } })
+    const own = (await mine.json()) as MatchRecord
+    expect(own.riders.find((rider) => rider.username === 'mia_01')?.riderId).toBe('A')
   })
 
   it('一般帳號加入後，/api/me 帶回上次的設定；demo 帳號不記', async () => {
@@ -211,8 +221,9 @@ describe('createApi 配對流程', () => {
     expect(record?.status).toBe('settled')
     expect(record?.riders).toHaveLength(4)
 
-    expect((await post('/api/match/reset', {})).status).toBe(200)
-    const after = (await (await fetch(`${base}/api/match`)).json()) as MatchRecord
+    expect((await post('/api/match/reset', {})).status).toBe(403)
+    expect((await postAuth('/api/match/reset', {}, await tokenFor('Yu'))).status).toBe(200)
+    const after = (await (await fetch(`${base}/api/match/judge`)).json()) as MatchRecord
     expect(after.status).toBe('collecting')
     expect(after.riders).toEqual([])
   })
@@ -225,5 +236,75 @@ describe('createApi 配對流程', () => {
       body: '{oops',
     })
     expect(res.status).toBe(400)
+  })
+})
+
+describe('createApi 多團與隱私', () => {
+  async function joinAs(id: RiderId): Promise<{ token: string; record: MatchRecord }> {
+    const token = await tokenFor(usernameForRider(id))
+    const res = await postAuth('/api/match/join', joinBody(id), token)
+    return { token, record: (await res.json()) as MatchRecord }
+  }
+
+  async function matchOf(token: string): Promise<MatchRecord> {
+    return (await (await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${token}` } })).json()) as MatchRecord
+  }
+
+  it('新的一團開始後，已成交的人仍看得到自己的結果', async () => {
+    const a = await joinAs('A')
+    const b = await joinAs('B')
+    const c = await joinAs('C')
+    const d = await joinAs('D')
+    expect(d.record.status).toBe('settled')
+    // 新註冊的人開一團新的。
+    const reg = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    const miaToken = ((await reg.json()) as { token: string }).token
+    const mia = (await (await postAuth('/api/match/join', joinBody('A'), miaToken)).json()) as MatchRecord
+    expect(mia.status).toBe('collecting')
+    expect(mia.id).not.toBe(d.record.id)
+    // 第一團的人仍拿到第一團的成交結果。
+    for (const token of [a.token, b.token, c.token]) {
+      const own = await matchOf(token)
+      expect(own.id).toBe(d.record.id)
+      expect(own.status).toBe('settled')
+    }
+  })
+
+  it('乘客只看得到自己的車資、需求與對話，看不到別人的門口與帳號', async () => {
+    await joinAs('A')
+    await joinAs('B')
+    await joinAs('C')
+    const yang = await joinAs('D')
+    const record = yang.record
+    const me = record.riders.find((rider) => rider.username === 'Yang')!
+    const others = record.riders.filter((rider) => rider !== me)
+    expect(me.finalFare).toBeGreaterThan(0)
+    expect(me.theater.length).toBeGreaterThan(0)
+    expect(others).toHaveLength(3)
+    for (const peer of others) {
+      expect(peer.username).toMatch(/^peer-[A-D]$/)
+      expect(peer.finalFare).toBe(0)
+      expect(peer.v1.fare).toBe(0)
+      expect(peer.theater).toEqual([])
+      expect(peer.pitch).toBeNull()
+      expect(peer.demand.rawText).toBe('')
+      expect(peer.routePage.notes).toBe('')
+    }
+    // 別人的門口不在資料裡。
+    const full = (await (await fetch(`${base}/api/match/judge`)).json()) as MatchRecord
+    for (const peer of full.riders.filter((rider) => rider.username !== 'Yang')) {
+      const sent = others.find((rider) => rider.riderId === peer.riderId)!
+      expect(sent.routePage.pickup.lat === peer.routePage.pickup.lat && sent.routePage.pickup.lng === peer.routePage.pickup.lng).toBe(false)
+    }
+  })
+
+  it('評審頁拿到完整資料', async () => {
+    await joinAs('A')
+    await joinAs('B')
+    await joinAs('C')
+    await joinAs('D')
+    const full = (await (await fetch(`${base}/api/match/judge`)).json()) as MatchRecord
+    expect(full.riders.map((rider) => rider.username).sort()).toEqual(['Chiang', 'Lin', 'Yang', 'Yu'])
+    expect(full.riders.every((rider) => rider.finalFare > 0)).toBe(true)
   })
 })

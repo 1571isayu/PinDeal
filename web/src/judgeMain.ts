@@ -1,4 +1,4 @@
-import { fetchMatch } from './engine/matchApi.ts'
+import { fetchJudgeMatch } from './engine/matchApi.ts'
 import { JUDGE_POLL_MS, judgeThread, type JudgeBlock, type JudgeLetter } from './engine/judgeTheater.ts'
 import type { MatchRecord } from './engine/match.ts'
 
@@ -10,7 +10,7 @@ function tick(): void {
 
 async function pull(): Promise<void> {
   try {
-    const record = await fetchMatch()
+    const record = await fetchJudgeMatch()
     const raw = JSON.stringify(record)
     // 團檔字串沒變則不重畫。collecting 要重畫剩餘秒。
     if (raw === lastJson && record.status !== 'collecting') return

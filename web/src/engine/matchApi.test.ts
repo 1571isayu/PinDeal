@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cloneRider } from '../data'
-import { fetchMatch, joinErrorCopy, joinErrorMessage, MATCH_POLL_MS, postMatchJoin } from './matchApi'
+import { fetchJudgeMatch,
+  fetchMatch, joinErrorCopy, joinErrorMessage, MATCH_POLL_MS, postMatchJoin } from './matchApi'
 import { snapshotRoutePage } from './routePage'
 
 function joinBody() {
@@ -40,8 +41,8 @@ describe('joinErrorCopy', () => {
     expect(joinErrorCopy('walk_circles_miss')).toBe('Your walk range does not meet this group.')
   })
 
-  it('滿員用英文', () => {
-    expect(joinErrorCopy('match_full')).toBe('This group is full.')
+  it('登入過期用英文', () => {
+    expect(joinErrorCopy('not_logged_in')).toBe('Your login expired. Log out and log in again.')
   })
 
   it('未知錯誤不洩漏代碼', () => {
@@ -94,20 +95,13 @@ describe('postMatchJoin', () => {
     })
   })
 
-  it('409 match_full 回英文', async () => {
+  it('401 not_logged_in 回英文', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 409,
-        json: async () => ({ error: 'match_full' }),
-      }),
+      vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'not_logged_in' }) }),
     )
     const result = await postMatchJoin(joinBody())
-    expect(result).toEqual({
-      ok: false,
-      message: 'This group is full.',
-    })
+    expect(result).toEqual({ ok: false, message: 'Your login expired. Log out and log in again.' })
   })
 })
 
@@ -131,7 +125,14 @@ describe('fetchMatch', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     await expect(fetchMatch()).resolves.toEqual(record)
-    expect(fetchMock).toHaveBeenCalledWith('/api/match')
+    expect(fetchMock).toHaveBeenCalledWith('/api/match', { headers: {} })
+  })
+
+  it('評審頁讀 /api/match/judge，不帶登入', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: '1' }) })
+    vi.stubGlobal('fetch', fetchMock)
+    await fetchJudgeMatch()
+    expect(fetchMock).toHaveBeenCalledWith('/api/match/judge')
   })
 })
 
