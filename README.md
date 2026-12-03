@@ -13,6 +13,9 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 - **本機執行**：見下方 [快速開始](#快速開始)
 - **Demo 帳號**：`Yu` / `Chiang` / `Lin` / `Yang`（密碼留空即可登入）
 - **一般帳號**：登入頁點「Create an account」註冊（帳號 3–20 個英文字母、數字或底線；密碼至少 8 個字元）
+  - 第一次使用：設定頁是空白的，自己選上下車點
+  - 之後：自動帶入上次送出配對時的設定
+  - demo 帳號每次都帶入固定的人設，不記住修改
 - **評審用 Agent 劇場**：啟動後開 `<Network URL>/agent-theater/`
 
 ## 核心功能
@@ -100,16 +103,17 @@ PinDeal/
 │   │   ├── index.ts                  # 正式模式 server：API + 打包後的前端 + 評審頁（npm start）
 │   │   ├── api.ts                    # API：register / login / logout / me / join / match / reset（開發與正式共用）
 │   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
-│   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token；種子 4 個 demo 帳號
+│   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token、上次的設定；種子 4 個 demo 帳號
 │   │   ├── matchStore.ts             # 團檔讀寫、加入、閒置成團、flushHold
 │   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
 │   └── src/
 │       ├── main.tsx                  # App 入口
 │       ├── App.tsx                   # 路由（Home / Login / ride 流程 / 偏好 / 錢包 / 帳戶）
-│       ├── TripContext.tsx           # 行程狀態 Provider
+│       ├── TripContext.tsx           # 行程狀態 Provider；登入後載入設定頁資料
+│       ├── setup.ts                  # 設定頁一開始的資料：空白、demo 人設、或上次的設定
 │       ├── types.ts                  # 共用型別（乘客需求、地點、優先順序）
 │       ├── auth.ts                   # sessionStorage 登入（每個分頁各自一位乘客）
-│       ├── data.ts                   # Demo 地點與預設行程（新竹走廊）
+│       ├── data.ts                   # Demo 地點、demo 人設、空白表單（blankDemand）
 │       ├── geo.ts                    # 本機地點搜尋、折線切段
 │       ├── maps.ts                   # Google Maps 載入、地址搜尋
 │       ├── directions.ts             # 開車路線、距離（Haversine）、預估時間
@@ -154,7 +158,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 40 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 41 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/

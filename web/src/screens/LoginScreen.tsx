@@ -1,15 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { authErrorCopy, login, readSessionRiderId, readSessionUsername, register } from '../auth'
+import { authErrorCopy, login, readSessionUsername, register } from '../auth'
 import { BrandMark, Screen } from '../components/Shell'
-import { cloneRider, YOU_ID } from '../data'
 import { useTrip } from '../TripContext'
 
 type Mode = 'login' | 'register'
 
 export function LoginScreen() {
   const navigate = useNavigate()
-  const { setYou } = useTrip()
+  const { restoreYou } = useTrip()
   const [mode, setMode] = useState<Mode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -30,8 +29,8 @@ export function LoginScreen() {
       setError(authErrorCopy(result.error))
       return
     }
-    // demo 帳號帶入人設。一般帳號先用預設表單（第 3 步改成空白或上次的設定）。
-    setYou(cloneRider(readSessionRiderId() ?? YOU_ID))
+    // demo 帳號帶入人設；一般帳號帶入上次的設定，沒有就空白。
+    await restoreYou()
     navigate('/')
   }
 

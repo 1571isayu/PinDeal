@@ -6,8 +6,10 @@ import { flushHold, isJoinMatchError, joinMatch, resetMatch } from './matchStore
 import {
   createSession,
   deleteSession,
+  loadLastSetup,
   openUsersDb,
   registerUser,
+  saveLastSetup,
   seedUsers,
   userForToken,
   verifyLogin,
@@ -73,7 +75,9 @@ export function createApi(options: ApiOptions): ApiHandler {
         sendJson(res, 401, { error: 'not_logged_in' })
         return true
       }
-      sendJson(res, 200, { username: user.username, isDemo: user.isDemo })
+      // demo 帳號每次都帶入 data.ts 的人設，不記住上次的設定。
+      const lastSetup = user.isDemo ? null : loadLastSetup(db, user.id)
+      sendJson(res, 200, { username: user.username, isDemo: user.isDemo, lastSetup })
       return true
     }
 
@@ -101,7 +105,16 @@ export function createApi(options: ApiOptions): ApiHandler {
         try {
           const payload = JSON.parse((await readBody(req)) || '{}') as MatchJoinBody
           const body = { ...payload, username: user.username }
-          sendJson(res, 200, await joinMatch(matchFile, body, { apiKey }))
+          const record = await joinMatch(matchFile, body, { apiKey })
+          // 加入成功才記住這次的設定。demo 帳號不記。
+          if (!user.isDemo) {
+            saveLastSetup(db, user.id, {
+              demand: body.demand,
+              pickup: body.routePage.pickup,
+              dropoff: body.routePage.dropoff,
+            })
+          }
+          sendJson(res, 200, record)
         } catch (error) {
           if (isJoinMatchError(error)) {
             sendJson(res, 409, { error: error.error })

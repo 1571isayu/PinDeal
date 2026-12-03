@@ -385,6 +385,10 @@ button {
   text-align: left;
 }
 
+.place-empty {
+  color: var(--mist);
+}
+
 .place-btn small,
 .place-list small {
   display: block;

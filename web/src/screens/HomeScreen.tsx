@@ -11,7 +11,7 @@ import workSlotIcon from '../assets/Work.png'
 import { readSessionUsername } from '../auth'
 import { BrandMark, Screen } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
-import { placeById, rememberPlace } from '../geo'
+import { placeOrNull, rememberPlace } from '../geo'
 import { useTrip } from '../TripContext'
 import type { Place, SavedSlotId } from '../types'
 
@@ -30,8 +30,8 @@ export function HomeScreen() {
   const { resetTrip, you, setYou, savedSlots, setSavedPlace } = useTrip()
   const [editing, setEditing] = useState<SavedSlotId | null>(null)
 
-  const origin = placeById(you.originId)
-  const destination = placeById(you.destinationId)
+  const origin = placeOrNull(you.originId)
+  const destination = placeOrNull(you.destinationId)
 
   function applyPlace(_field: 'origin' | 'destination', place: Place) {
     const saved = rememberPlace(place)

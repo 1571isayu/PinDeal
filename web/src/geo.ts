@@ -8,6 +8,12 @@ export function rememberPlace(place: Place): Place {
   return place
 }
 
+// 還沒選地點（空字串或不認得的 id）時回傳 null，不丟錯。
+export function placeOrNull(id: string): Place | null {
+  if (!id) return null
+  return extraPlaces.get(id) ?? PLACES[id] ?? null
+}
+
 export function placeById(id: string): Place {
   const place = extraPlaces.get(id) ?? PLACES[id]
   if (!place) throw new Error(`Unknown place: ${id}`)

@@ -154,6 +154,35 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
   },
 }
 
+// 一般帳號第一次使用時的空白表單。上下車點留空，由乘客自己選。
+// 滑桿的值只是表單預設值，不是任何人的資料。
+export const BLANK_DEFAULTS = {
+  maxWaitMin: 10,
+  maxWalkMin: 5,
+  maxDetourMin: 10,
+} as const
+
+export function blankDemand(name = ''): RiderDemand {
+  return {
+    id: YOU_ID,
+    name,
+    title: '',
+    rawText: '',
+    originId: '',
+    destinationId: '',
+    latestArrival: '',
+    maxWaitMin: BLANK_DEFAULTS.maxWaitMin,
+    maxWalkMin: BLANK_DEFAULTS.maxWalkMin,
+    maxDetourMin: BLANK_DEFAULTS.maxDetourMin,
+    luggageCount: 0,
+    accessibility: false,
+    extraDemand: '',
+    priority: null,
+    extraPay: false,
+    privateFloor: { maxFare: 0, note: '' },
+  }
+}
+
 export function cloneRider(id: RiderId): RiderDemand {
   const src = POSTER_RIDERS[id]
   return { ...src, privateFloor: { ...src.privateFloor } }

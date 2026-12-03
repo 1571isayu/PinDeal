@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { isDemoUsername, normalizeUsername, USERNAMES } from '../src/engine/match.ts'
-import type { Username } from '../src/types.ts'
+import type { LastSetup, Username } from '../src/types.ts'
 
 export type UserRecord = {
   id: number
@@ -33,6 +33,13 @@ export function openUsersDb(dbPath: string): UsersDb {
   const columns = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
   if (!columns.includes('password_hash')) db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT')
   if (!columns.includes('created_at')) db.exec('ALTER TABLE users ADD COLUMN created_at TEXT')
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS last_setups (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id),
+      setup_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `)
   db.exec(`
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -140,4 +147,23 @@ export function verifyPassword(password: string, stored: string): boolean {
   const expected = Buffer.from(hashHex, 'hex')
   const actual = scryptSync(password, Buffer.from(saltHex, 'hex'), expected.length)
   return timingSafeEqual(actual, expected)
+}
+
+export function saveLastSetup(db: UsersDb, userId: number, setup: LastSetup, nowMs = Date.now()): void {
+  db.prepare(
+    `INSERT INTO last_setups (user_id, setup_json, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET setup_json = excluded.setup_json, updated_at = excluded.updated_at`,
+  ).run(userId, JSON.stringify(setup), new Date(nowMs).toISOString())
+}
+
+export function loadLastSetup(db: UsersDb, userId: number): LastSetup | null {
+  const row = db.prepare('SELECT setup_json FROM last_setups WHERE user_id = ?').get(userId) as
+    | { setup_json: string }
+    | undefined
+  if (!row) return null
+  try {
+    return JSON.parse(row.setup_json) as LastSetup
+  } catch {
+    return null
+  }
 }

@@ -53,6 +53,13 @@ export type RiderDemand = {
   }
 }
 
+// 乘客上次送出配對時的設定。上下車點存完整的 Place，因為搜尋到的地點不在 data.ts 裡。
+export type LastSetup = {
+  demand: RiderDemand
+  pickup: Place
+  dropoff: Place
+}
+
 export type StructuredDemand = {
   riderId: RiderId
   origin: string

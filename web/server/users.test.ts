@@ -3,14 +3,18 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { blankDemand } from '../src/data.ts'
+import type { Place } from '../src/types.ts'
 import {
   SESSION_TTL_MS,
   createSession,
   deleteSession,
   findUserByUsername,
   hashPassword,
+  loadLastSetup,
   openUsersDb,
   registerUser,
+  saveLastSetup,
   seedUsers,
   userForToken,
   verifyLogin,
@@ -163,5 +167,33 @@ describe('舊資料庫升級', () => {
     expect(verifyLogin(upgraded, 'Yu', '')?.username).toBe('Yu')
     expect(registerUser(upgraded, 'mia_01', 'secret123').ok).toBe(true)
     upgraded.close()
+  })
+})
+
+describe('上次的設定', () => {
+  const pickup: Place = { id: 'g-1', name: 'Somewhere', address: 'Road 1', lat: 24.8, lng: 120.97 }
+  const dropoff: Place = { id: 'g-2', name: 'Elsewhere', address: 'Road 2', lat: 24.79, lng: 120.99 }
+
+  it('沒有存過時回 null', () => {
+    const user = registerUser(db, 'mia_01', 'secret123')
+    expect(user.ok && loadLastSetup(db, user.user.id)).toBeNull()
+  })
+
+  it('存了可以讀回來，再存一次會覆蓋', () => {
+    const result = registerUser(db, 'mia_01', 'secret123')
+    if (!result.ok) throw new Error('register failed')
+    const id = result.user.id
+    saveLastSetup(db, id, { demand: { ...blankDemand('mia_01'), maxWalkMin: 7 }, pickup, dropoff })
+    expect(loadLastSetup(db, id)?.demand.maxWalkMin).toBe(7)
+    saveLastSetup(db, id, { demand: { ...blankDemand('mia_01'), maxWalkMin: 3 }, pickup, dropoff })
+    expect(loadLastSetup(db, id)).toMatchObject({ demand: { maxWalkMin: 3 }, pickup, dropoff })
+  })
+
+  it('每個帳號各自的設定', () => {
+    const a = registerUser(db, 'mia_01', 'secret123')
+    const b = registerUser(db, 'kai_02', 'secret123')
+    if (!a.ok || !b.ok) throw new Error('register failed')
+    saveLastSetup(db, a.user.id, { demand: blankDemand('mia_01'), pickup, dropoff })
+    expect(loadLastSetup(db, b.user.id)).toBeNull()
   })
 })

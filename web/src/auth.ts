@@ -1,5 +1,5 @@
 import { demoPresetFor, normalizeUsername } from './engine/match'
-import type { RiderId, Username } from './types'
+import type { LastSetup, RiderId, Username } from './types'
 
 // 每個分頁各自登入（demo 需要 4 個分頁登入 4 個人），所以存在 sessionStorage，不用 localStorage 或 cookie。
 export const SESSION_USERNAME_KEY = 'pindeal.username'
@@ -95,6 +95,31 @@ export function login(username: string, password: string): Promise<AuthResult> {
 
 export function register(username: string, password: string): Promise<AuthResult> {
   return postAuth('/api/register', username, password)
+}
+
+export type MeResult =
+  | { kind: 'ok'; username: Username; isDemo: boolean; lastSetup: LastSetup | null }
+  // token 無效或過期：要重新登入。
+  | { kind: 'logged_out' }
+  // 連不到伺服器：保留本機的登入。
+  | { kind: 'offline' }
+
+export async function fetchMe(): Promise<MeResult> {
+  try {
+    const response = await fetch('/api/me', { headers: authHeaders() })
+    if (response.status === 401) return { kind: 'logged_out' }
+    if (!response.ok) return { kind: 'offline' }
+    const body = (await response.json()) as { username?: unknown; isDemo?: unknown; lastSetup?: unknown }
+    if (typeof body.username !== 'string') return { kind: 'offline' }
+    return {
+      kind: 'ok',
+      username: body.username,
+      isDemo: body.isDemo === true,
+      lastSetup: (body.lastSetup as LastSetup | null | undefined) ?? null,
+    }
+  } catch {
+    return { kind: 'offline' }
+  }
 }
 
 export async function logoutOnServer(): Promise<void> {

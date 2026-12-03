@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import accessIcon from '../assets/icon-pref-access.png'
 import timeIcon from '../assets/icon-pref-time.png'
 import walkIcon from '../assets/icon-pref-walk.png'
@@ -14,7 +14,7 @@ import { fetchDrivingRoute, straightRoute, type DrivingRoute } from '../directio
 import { riderCircles } from '../engine/corridor'
 import { usernameForRider } from '../engine/match'
 import { snapshotRoutePage } from '../engine/routePage'
-import { placeById, userBookingView } from '../geo'
+import { placeById, placeOrNull, userBookingView } from '../geo'
 import { useTrip } from '../TripContext'
 import type { RiderDemand } from '../types'
 
@@ -37,7 +37,18 @@ function formatDistance(distanceKm: number): string {
   return distanceKm < 10 ? distanceKm.toFixed(1) : String(Math.round(distanceKm))
 }
 
+// 上車點或下車點還沒選時，回到選地點的頁面。
 export function DetailsScreen() {
+  const { you, setupLoading } = useTrip()
+  // 重新整理頁面時，上次的設定還在載入。等載入完再判斷。
+  if (setupLoading) return null
+  if (!placeOrNull(you.originId) || !placeOrNull(you.destinationId)) {
+    return <Navigate to="/ride/demand" replace />
+  }
+  return <DetailsForm />
+}
+
+function DetailsForm() {
   const navigate = useNavigate()
   const { you, setYou, joinCurrentMatch } = useTrip()
   const origin = placeById(you.originId)

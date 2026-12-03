@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Screen, StepHeader } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
-import { placeById, rememberPlace } from '../geo'
+import { placeOrNull, rememberPlace } from '../geo'
 import { useTrip } from '../TripContext'
 import type { Place, RiderDemand } from '../types'
 
@@ -11,8 +11,9 @@ export function DemandScreen() {
   const { you, setYou } = useTrip()
   const [picking, setPicking] = useState<'origin' | 'destination' | null>(null)
 
-  const origin = placeById(you.originId)
-  const destination = placeById(you.destinationId)
+  const origin = placeOrNull(you.originId)
+  const destination = placeOrNull(you.destinationId)
+  const ready = origin != null && destination != null
   const patch = (partial: Partial<RiderDemand>) => setYou({ ...you, ...partial })
 
   function applyPlace(field: 'origin' | 'destination', place: Place) {
@@ -22,7 +23,7 @@ export function DemandScreen() {
 
   function goDetails() {
     setPicking(null)
-    navigate('/ride/details')
+    if (ready) navigate('/ride/details')
   }
 
   return (
@@ -32,20 +33,32 @@ export function DemandScreen() {
         <label className="field">
           <span>Pickup</span>
           <button type="button" className="place-btn" onClick={() => setPicking('origin')}>
-            {origin.name}
-            <small>{origin.address}</small>
+            {origin ? (
+              <>
+                {origin.name}
+                <small>{origin.address}</small>
+              </>
+            ) : (
+              <span className="place-empty">Choose pickup</span>
+            )}
           </button>
         </label>
         <label className="field">
           <span>Dropoff</span>
           <button type="button" className="place-btn" onClick={() => setPicking('destination')}>
-            {destination.name}
-            <small>{destination.address}</small>
+            {destination ? (
+              <>
+                {destination.name}
+                <small>{destination.address}</small>
+              </>
+            ) : (
+              <span className="place-empty">Choose dropoff</span>
+            )}
           </button>
         </label>
       </div>
       <div className="dock">
-        <button type="button" className="cta" onClick={goDetails}>
+        <button type="button" className="cta" onClick={goDetails} disabled={!ready}>
           Confirm
         </button>
       </div>

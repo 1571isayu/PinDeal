@@ -6,8 +6,9 @@ import type { Place, SavedSlotId } from '../types'
 
 type PlacePickerProps = {
   picking: 'origin' | 'destination'
-  origin: Place
-  destination: Place
+  // null：還沒選。
+  origin: Place | null
+  destination: Place | null
   onPick: (field: 'origin' | 'destination', place: Place) => void
   onConfirm: () => void
   onClose: () => void
@@ -23,7 +24,7 @@ export function PlacePicker({
 }: PlacePickerProps) {
   const { savedSlots, recents, setSavedPlace, pushRecent } = useTrip()
   const [focus, setFocus] = useState<'origin' | 'destination'>(picking)
-  const [query, setQuery] = useState(picking === 'origin' ? origin.name : destination.name)
+  const [query, setQuery] = useState(picking === 'origin' ? (origin?.name ?? '') : (destination?.name ?? ''))
   const [hits, setHits] = useState<Place[]>([])
   const [savingSlot, setSavingSlot] = useState<SavedSlotId | null>(null)
 
@@ -48,7 +49,7 @@ export function PlacePicker({
 
   function showField(field: 'origin' | 'destination') {
     setFocus(field)
-    setQuery(field === 'origin' ? origin.name : destination.name)
+    setQuery(field === 'origin' ? (origin?.name ?? '') : (destination?.name ?? ''))
     setHits([])
   }
 
@@ -89,7 +90,7 @@ export function PlacePicker({
           <i className="stop-dot stop-dot-pickup" />
           <span>Pickup</span>
           <input
-            value={focus === 'origin' ? query : origin.name}
+            value={focus === 'origin' ? query : (origin?.name ?? '')}
             placeholder="Pickup address"
             onFocus={() => showField('origin')}
             onChange={(event) => {
@@ -107,7 +108,7 @@ export function PlacePicker({
           <i className="stop-dot stop-dot-dropoff" />
           <span>Dropoff</span>
           <input
-            value={focus === 'destination' ? query : destination.name}
+            value={focus === 'destination' ? query : (destination?.name ?? '')}
             placeholder="Dropoff address"
             onFocus={() => showField('destination')}
             onChange={(event) => {

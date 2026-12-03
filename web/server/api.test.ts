@@ -125,7 +125,7 @@ describe('createApi 註冊與登出', () => {
   it('/api/me 用 token 查帳號；登出後 token 失效', async () => {
     const token = await tokenFor('Chiang')
     const me = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
-    expect(await me.json()).toEqual({ username: 'Chiang', isDemo: true })
+    expect(await me.json()).toEqual({ username: 'Chiang', isDemo: true, lastSetup: null })
     await postAuth('/api/logout', {}, token)
     const after = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
     expect(after.status).toBe(401)
@@ -166,6 +166,40 @@ describe('createApi 配對流程', () => {
     expect(record?.status).toBe('settled')
     // 團內代號依加入順序：第一個加入的 mia_01 是 A。
     expect(record?.riders.find((rider) => rider.username === 'mia_01')?.riderId).toBe('A')
+  })
+
+  it('一般帳號加入後，/api/me 帶回上次的設定；demo 帳號不記', async () => {
+    const reg = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    const miaToken = ((await reg.json()) as { token: string }).token
+    const before = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${miaToken}` } })
+    expect(((await before.json()) as { lastSetup: unknown }).lastSetup).toBeNull()
+
+    const body = joinBody('C')
+    await postAuth('/api/match/join', body, miaToken)
+    const after = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${miaToken}` } })
+    const { lastSetup } = (await after.json()) as {
+      lastSetup: { demand: { maxWalkMin: number }; pickup: { id: string }; dropoff: { id: string } }
+    }
+    expect(lastSetup.demand.maxWalkMin).toBe(body.demand.maxWalkMin)
+    expect(lastSetup.pickup.id).toBe(body.routePage.pickup.id)
+    expect(lastSetup.dropoff.id).toBe(body.routePage.dropoff.id)
+
+    const yuToken = await tokenFor('Yu')
+    await postAuth('/api/match/join', joinBody('A'), yuToken)
+    const yu = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${yuToken}` } })
+    expect(((await yu.json()) as { lastSetup: unknown }).lastSetup).toBeNull()
+  })
+
+  it('加入失敗時不記住設定', async () => {
+    const reg = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    const miaToken = ((await reg.json()) as { token: string }).token
+    await fetch(`${base}/api/match/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${miaToken}` },
+      body: '{oops',
+    })
+    const me = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${miaToken}` } })
+    expect(((await me.json()) as { lastSetup: unknown }).lastSetup).toBeNull()
   })
 
   it('四人加入後立刻成交，reset 後清空', async () => {
