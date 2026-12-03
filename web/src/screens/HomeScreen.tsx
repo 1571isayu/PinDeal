@@ -11,7 +11,6 @@ import workSlotIcon from '../assets/Work.png'
 import { readSessionUsername } from '../auth'
 import { BrandMark, Screen } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
-import { placeOrNull, rememberPlace } from '../geo'
 import { useTrip } from '../TripContext'
 import type { Place, SavedSlotId } from '../types'
 
@@ -30,14 +29,13 @@ export function HomeScreen() {
   const { resetTrip, you, setYou, savedSlots, setSavedPlace } = useTrip()
   const [editing, setEditing] = useState<SavedSlotId | null>(null)
 
-  const origin = placeOrNull(you.originId)
-  const destination = placeOrNull(you.destinationId)
+  const origin = you.origin
+  const destination = you.destination
 
   function applyPlace(_field: 'origin' | 'destination', place: Place) {
-    const saved = rememberPlace(place)
     if (!editing) return
-    setSavedPlace(editing, saved)
-    setYou({ ...you, destinationId: saved.id })
+    setSavedPlace(editing, place)
+    setYou({ ...you, destination: place })
   }
 
   function startRide() {
@@ -97,7 +95,7 @@ export function HomeScreen() {
                       navigate('/login')
                       return
                     }
-                    setYou({ ...you, destinationId: slot.place.id })
+                    setYou({ ...you, destination: slot.place })
                     navigate('/ride/demand')
                     return
                   }

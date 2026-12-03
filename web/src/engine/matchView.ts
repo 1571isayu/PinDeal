@@ -1,5 +1,4 @@
-import { placeById } from '../geo'
-import type { RiderDemand } from '../types'
+import type { Place } from '../types'
 import { riderCircles, type Circle } from './corridor'
 import type { MatchRecord, MatchRider, Username } from './match'
 
@@ -19,13 +18,13 @@ export function ownRider(record: MatchRecord, username: Username): MatchRider | 
 export function ownWalkCircles(
   record: MatchRecord | null,
   username: Username,
-  you: Pick<RiderDemand, 'originId' | 'destinationId' | 'maxWalkMin'>,
+  you: { origin: Place; destination: Place; maxWalkMin: number },
 ): { origin: Circle; dest: Circle } {
   const me = record ? ownRider(record, username) : undefined
   if (me) {
     return { origin: me.routePage.originCircle, dest: me.routePage.destCircle }
   }
-  return riderCircles(placeById(you.originId), placeById(you.destinationId), you.maxWalkMin)
+  return riderCircles(you.origin, you.destination, you.maxWalkMin)
 }
 
 export function isMatchReady(record: MatchRecord, username: Username): boolean {

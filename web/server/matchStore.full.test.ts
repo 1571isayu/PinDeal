@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cloneRider } from '../src/data.ts'
 import { usernameForRider, runMatch } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
-import { placeById } from '../src/geo.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, readMatch } from './matchStore.ts'
 
 function pageFromDemand(demand: RiderDemand) {
   return snapshotRoutePage({
-    pickup: placeById(demand.originId),
-    dropoff: placeById(demand.destinationId),
+    pickup: demand.origin!,
+    dropoff: demand.destination!,
     soloDurationMin: 12,
     soloDistanceKm: 2.4,
     extraTimeMin: demand.maxDetourMin,

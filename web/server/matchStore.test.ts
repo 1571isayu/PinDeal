@@ -6,7 +6,6 @@ import { cloneRider } from '../src/data.ts'
 import { usernameForRider, runMatch, type MatchRecord } from '../src/engine/match.ts'
 import { isMatchReady } from '../src/engine/matchView.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
-import { placeById } from '../src/geo.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter } from './matchStore.ts'
 
@@ -19,8 +18,8 @@ function isoAt(ms: number): string {
 
 function pageFromDemand(
   demand: RiderDemand,
-  pickup = placeById(demand.originId),
-  dropoff = placeById(demand.destinationId),
+  pickup = demand.origin!,
+  dropoff = demand.destination!,
 ) {
   return snapshotRoutePage({
     pickup,
@@ -372,7 +371,7 @@ describe('matchStore', () => {
     expect(readMatch(filePath).joins.map((join) => join.username)).toEqual(['Chiang'])
   })
 
-  it('flushHold 用 routePage 記住 OSM 地點後可 settle', async () => {
+  it('搜尋到的地點（不在 data.ts 裡）直接存在需求裡，flushHold 可 settle', async () => {
     const osmDrop = {
       id: 'osm-228325815',
       name: 'National Tsing Hua University',
@@ -380,7 +379,7 @@ describe('matchStore', () => {
       lat: 24.7916987,
       lng: 120.9924295,
     }
-    const demand = { ...cloneRider('D'), destinationId: osmDrop.id }
+    const demand = { ...cloneRider('D'), destination: osmDrop }
     writeFileSync(
       filePath,
       JSON.stringify({
@@ -391,7 +390,7 @@ describe('matchStore', () => {
           {
             username: 'Yang',
             demand,
-            routePage: pageFromDemand(demand, placeById(demand.originId), osmDrop),
+            routePage: pageFromDemand(demand, demand.origin!, osmDrop),
           },
         ],
         riders: [],
@@ -403,7 +402,7 @@ describe('matchStore', () => {
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yang')
-    expect(placeById(osmDrop.id).name).toBe('National Tsing Hua University')
+    expect(record.riders[0]?.demand.destination?.name).toBe('National Tsing Hua University')
   })
 
   it('4 人 collecting 舊檔 flush 先成交', async () => {

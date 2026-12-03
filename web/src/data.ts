@@ -70,8 +70,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Ms.',
     rawText:
       'Pickup at Hsinchu Railway Station, dropoff at NTHU Gymnasium. Arrive by 21:40. I can pay extra, but do not wait more than 10 minutes.',
-    originId: 'hsinchuStation',
-    destinationId: 'nthuGym',
+    origin: PLACES.hsinchuStation,
+    destination: PLACES.nthuGym,
     latestArrival: '21:40',
     maxWaitMin: 10,
     maxWalkMin: 8,
@@ -92,8 +92,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Mr.',
     rawText:
       'Pickup at Beida Road Market, dropoff at NTHU Library. Time is flexible. I want a lower fare and can wait up to 15 minutes.',
-    originId: 'hsinchuBeida',
-    destinationId: 'nthuLibrary',
+    origin: PLACES.hsinchuBeida,
+    destination: PLACES.nthuLibrary,
     latestArrival: '08:00',
     maxWaitMin: 15,
     maxWalkMin: 10,
@@ -114,8 +114,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Ms.',
     rawText:
       'Pickup at Dongmen Circle, dropoff at NTHU Main Gate. I have two large suitcases and need trunk space.',
-    originId: 'hsinchuDongmen',
-    destinationId: 'nthuMainGate',
+    origin: PLACES.hsinchuDongmen,
+    destination: PLACES.nthuMainGate,
     latestArrival: '07:40',
     maxWaitMin: 12,
     maxWalkMin: 6,
@@ -136,8 +136,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Mr.',
     rawText:
       'Pickup at Hsinchu Railway Station, dropoff at NTHU Gymnasium. I do not want a long detour. I can walk to a nearby meetup.',
-    originId: 'hsinchuStation',
-    destinationId: 'nthuGym',
+    origin: PLACES.hsinchuStation,
+    destination: PLACES.nthuGym,
     latestArrival: '07:50',
     maxWaitMin: 8,
     maxWalkMin: 10,
@@ -168,8 +168,8 @@ export function blankDemand(name = ''): RiderDemand {
     name,
     title: '',
     rawText: '',
-    originId: '',
-    destinationId: '',
+    origin: null,
+    destination: null,
     latestArrival: '',
     maxWaitMin: BLANK_DEFAULTS.maxWaitMin,
     maxWalkMin: BLANK_DEFAULTS.maxWalkMin,
@@ -185,5 +185,10 @@ export function blankDemand(name = ''): RiderDemand {
 
 export function cloneRider(id: RiderId): RiderDemand {
   const src = POSTER_RIDERS[id]
-  return { ...src, privateFloor: { ...src.privateFloor } }
+  return {
+    ...src,
+    origin: src.origin ? { ...src.origin } : null,
+    destination: src.destination ? { ...src.destination } : null,
+    privateFloor: { ...src.privateFloor },
+  }
 }

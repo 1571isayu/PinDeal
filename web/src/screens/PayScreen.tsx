@@ -8,7 +8,7 @@ import { bookingMapView, sliceShareDrive } from '../engine/bookingMap'
 import { usernameForRider } from '../engine/match'
 import { fetchMatch } from '../engine/matchApi'
 import { ownWalkCircles, payView } from '../engine/matchView'
-import { placeById } from '../geo'
+import { placesOf } from '../components/RequirePlaces'
 import { youAreNthRiderCopy } from '../labels'
 import { useTrip } from '../TripContext'
 
@@ -39,15 +39,16 @@ export function PayScreen() {
   const navigate = useNavigate()
   const { match, absorbMatch, pay, paid, you } = useTrip()
   const username = readSessionUsername() ?? usernameForRider(you.id)
+  const { origin, destination } = placesOf(you)
   const booking = useMemo(
-    () => bookingMapView(match, username, placeById(you.originId), placeById(you.destinationId)),
-    [match, username, you.destinationId, you.originId],
+    () => bookingMapView(match, username, origin, destination),
+    [match, username, destination, origin],
   )
   const [drive, setDrive] = useState<DrivingRoute>(() =>
     straightRoute(booking.origin, booking.dest, booking.vias),
   )
   const view = match ? payView(match, username) : null
-  const walkCircles = ownWalkCircles(match, username, you)
+  const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
 
   useEffect(() => {
     if (view) return

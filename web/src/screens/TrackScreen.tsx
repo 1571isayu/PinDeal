@@ -9,7 +9,8 @@ import { usernameForRider } from '../engine/match'
 import { fetchMatch } from '../engine/matchApi'
 import { ownWalkCircles, payView, trackFare } from '../engine/matchView'
 import { soloFareFromDemand } from '../engine/taxiTariff'
-import { interpolate, placeById } from '../geo'
+import { placesOf } from '../components/RequirePlaces'
+import { interpolate } from '../geo'
 import { youBoardCopy } from '../labels'
 import { useTrip } from '../TripContext'
 import type { LatLng } from '../types'
@@ -22,12 +23,13 @@ export function TrackScreen() {
   const fare = trackFare(match, username, soloFareFromDemand(you))
   const [t, setT] = useState(0)
   const [eta, setEta] = useState(6)
+  const { origin, destination } = placesOf(you)
   const booking = useMemo(
-    () => bookingMapView(match, username, placeById(you.originId), placeById(you.destinationId)),
-    [match, username, you.destinationId, you.originId],
+    () => bookingMapView(match, username, origin, destination),
+    [match, username, destination, origin],
   )
-  const walkCircles = ownWalkCircles(match, username, you)
-  const ownPickup = placeById(you.originId)
+  const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
+  const ownPickup = origin
   const boardLine = youBoardCopy(booking.boardOrder)
   const [driveLine, setDriveLine] = useState(() =>
     sliceShareDrive(straightRoute(booking.origin, booking.dest, booking.vias).polyline, booking),

@@ -34,8 +34,9 @@ export type RiderDemand = {
   name: string
   title: string
   rawText: string
-  originId: string
-  destinationId: string
+  // 上下車點存完整地點（名稱、地址、經緯度），不存代號。null：還沒選。
+  origin: Place | null
+  destination: Place | null
   latestArrival: string
   maxWaitMin: number
   maxWalkMin: number

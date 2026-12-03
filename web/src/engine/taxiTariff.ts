@@ -1,4 +1,3 @@
-import { placeById } from '../geo.ts'
 import type { RiderDemand } from '../types.ts'
 import { haversineKm } from './corridor.ts'
 
@@ -43,9 +42,11 @@ export function hsinchuMeter(input: {
   return distance + wait + night
 }
 
+// 還沒選上下車點時沒有車資，回傳 0。
 export function soloFareFromDemand(demand: RiderDemand): number {
-  const origin = placeById(demand.originId)
-  const dest = placeById(demand.destinationId)
+  const origin = demand.origin
+  const dest = demand.destination
+  if (!origin || !dest) return 0
   const distanceKm = haversineKm(origin, dest)
   const cruiseDurationMin = Math.max(1, Math.round((distanceKm / DEMO_CRUISE_KMH) * 60))
   return hsinchuMeter({

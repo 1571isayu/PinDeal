@@ -147,6 +147,7 @@ PinDeal/
 │       └── components/
 │           ├── MapCanvas.tsx         # Leaflet 地圖（路線、步行圈、上下車點）
 │           ├── PlacePicker.tsx       # 地點選擇（建議清單疊在地圖上）
+│           ├── RequirePlaces.tsx     # 路線、配對、付款、追蹤頁：沒選上下車點就回選地點頁
 │           └── Shell.tsx             # 手機框、Tab Bar、步驟標題
 ├── agent-theater/
 │   └── index.html                    # 評審用 Agent 劇場頁
@@ -158,7 +159,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 41 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 42 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
@@ -194,6 +195,7 @@ web/src/engine/
 ### 設計決策
 
 - **帳號與登入**：密碼用 scrypt 加 salt 雜湊後存放，不存明碼。登入後伺服器發一個 token，存在分頁的 `sessionStorage`，每個請求用 `Authorization: Bearer` 帶上。不用 cookie，因為 cookie 整個瀏覽器共用，demo 需要同一個瀏覽器的 4 個分頁登入 4 個人。加入配對時，帳號名稱以 token 為準，不信任前端送來的名稱。
+- **上下車點存完整地點**：乘客的需求直接存地點的名稱、地址與經緯度，不存代號。任何搜尋到的地址都能用，伺服器也不需要另外登記地點。
 - **團內代號依加入順序**：第 1 個加入的人是 A，第 2 個是 B，跟帳號無關。所以任何帳號都可以加入任何一團。
 
 - **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數決都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。

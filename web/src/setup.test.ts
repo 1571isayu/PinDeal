@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { BLANK_DEFAULTS, blankDemand, cloneRider } from './data'
-import { placeById, placeOrNull } from './geo'
 import { demandFromLastSetup, initialDemand } from './setup'
 import type { Place } from './types'
 
@@ -9,8 +8,8 @@ describe('blankDemand', () => {
     const blank = blankDemand('mia_01')
     expect(blank).toMatchObject({
       name: 'mia_01',
-      originId: '',
-      destinationId: '',
+      origin: null,
+      destination: null,
       rawText: '',
       extraDemand: '',
       extraPay: false,
@@ -27,10 +26,6 @@ describe('blankDemand', () => {
     })
   })
 
-  it('空白的上下車點用 placeOrNull 讀到 null，不丟錯', () => {
-    expect(placeOrNull(blankDemand().originId)).toBeNull()
-    expect(placeOrNull('unknown-place')).toBeNull()
-  })
 })
 
 describe('initialDemand', () => {
@@ -58,12 +53,16 @@ describe('demandFromLastSetup', () => {
       pickup,
       dropoff,
     })
-    expect(demand).toMatchObject({ originId: 'g-setup-1', destinationId: 'g-setup-2', maxWalkMin: 9, rawText: 'cheaper please' })
+    expect(demand).toMatchObject({ origin: pickup, destination: dropoff, maxWalkMin: 9, rawText: 'cheaper please' })
   })
 
-  it('記住搜尋到的地點，之後用 placeById 找得到', () => {
-    demandFromLastSetup('mia_01', { demand: blankDemand('mia_01'), pickup, dropoff })
-    expect(placeById('g-setup-1')).toEqual(pickup)
+  it('第 4 步以前存的資料：丟掉舊的地點代號，用存下來的完整地點', () => {
+    const old = { ...blankDemand('mia_01'), originId: 'hsinchuStation', destinationId: 'nthuGym' }
+    const demand = demandFromLastSetup('mia_01', { demand: old, pickup, dropoff })
+    expect(demand).not.toHaveProperty('originId')
+    expect(demand).not.toHaveProperty('destinationId')
+    expect(demand.origin).toEqual(pickup)
+    expect(demand.destination).toEqual(dropoff)
   })
 
   it('舊資料少了欄位時，用空白表單補上', () => {

@@ -1,4 +1,3 @@
-import { placeById } from '../geo.ts'
 import type { Priority, RiderDemand, StructuredDemand } from '../types.ts'
 
 const PRIORITY_HINTS: { key: Priority; words: string[] }[] = [
@@ -57,8 +56,8 @@ export function parseDemand(demand: RiderDemand): StructuredDemand {
 
   return {
     riderId: demand.id,
-    origin: placeById(demand.originId).name,
-    destination: placeById(demand.destinationId).name,
+    origin: demand.origin?.name ?? '',
+    destination: demand.destination?.name ?? '',
     latestArrival: demand.latestArrival || inferTime(text),
     maxWaitMin: demand.maxWaitMin,
     maxWalkMin: demand.maxWalkMin,

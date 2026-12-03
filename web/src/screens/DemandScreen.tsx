@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Screen, StepHeader } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
-import { placeOrNull, rememberPlace } from '../geo'
 import { useTrip } from '../TripContext'
 import type { Place, RiderDemand } from '../types'
 
@@ -11,14 +10,13 @@ export function DemandScreen() {
   const { you, setYou } = useTrip()
   const [picking, setPicking] = useState<'origin' | 'destination' | null>(null)
 
-  const origin = placeOrNull(you.originId)
-  const destination = placeOrNull(you.destinationId)
+  const origin = you.origin
+  const destination = you.destination
   const ready = origin != null && destination != null
   const patch = (partial: Partial<RiderDemand>) => setYou({ ...you, ...partial })
 
   function applyPlace(field: 'origin' | 'destination', place: Place) {
-    const saved = rememberPlace(place)
-    patch(field === 'origin' ? { originId: saved.id } : { destinationId: saved.id })
+    patch(field === 'origin' ? { origin: place } : { destination: place })
   }
 
   function goDetails() {

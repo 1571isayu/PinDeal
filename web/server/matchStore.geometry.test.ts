@@ -7,7 +7,6 @@ import { commonMeetPoint, groupHasCommonIntersection, type Circle } from '../src
 import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import { planShareRoute } from '../src/engine/shareRoute.ts'
-import { placeById } from '../src/geo.ts'
 import type { Place, RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, JoinMatchError, readMatch } from './matchStore.ts'
 
@@ -44,7 +43,7 @@ function corridorJoin(id: RiderId): MatchJoinBody {
   return {
     username: usernameForRider(id),
     demand,
-    routePage: pageFrom(demand, placeById(demand.originId), placeById(demand.destinationId)),
+    routePage: pageFrom(demand, demand.origin!, demand.destination!),
   }
 }
 

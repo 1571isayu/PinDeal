@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { cloneRider } from '../data'
-import { placeById } from '../geo'
 import { riderCircles } from './corridor'
 import type { MatchRecord } from './match'
 import { ownWalkCircles } from './matchView'
 
 const you = cloneRider('A')
-const fromYou = riderCircles(placeById(you.originId), placeById(you.destinationId), you.maxWalkMin)
+const fromYou = riderCircles(you.origin!, you.destination!, you.maxWalkMin)
 
 describe('ownWalkCircles', () => {
   it('collecting 且 riders 為空時，用 you 的起迄與 Max walk', () => {
@@ -25,7 +24,7 @@ describe('ownWalkCircles', () => {
   it('無 match 時用 you 的起迄與 Max walk', () => {
     const tight = { ...you, maxWalkMin: 3 }
     expect(ownWalkCircles(null, 'Yu', tight)).toEqual(
-      riderCircles(placeById(tight.originId), placeById(tight.destinationId), 3),
+      riderCircles(tight.origin!, tight.destination!, 3),
     )
   })
 

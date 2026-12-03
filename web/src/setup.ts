@@ -1,6 +1,5 @@
 import { blankDemand, cloneRider } from './data'
 import { demoPresetFor } from './engine/match'
-import { rememberPlace } from './geo'
 import type { LastSetup, RiderDemand } from './types'
 
 // 設定頁一開始的資料：
@@ -14,15 +13,18 @@ export function initialDemand(username: string | null): RiderDemand {
 }
 
 // 把伺服器存的上次設定換回表單資料。
-// 先記住上下車點（搜尋到的地點不在 data.ts 裡），再用空白表單補上缺少的欄位。
+// 用空白表單補上缺少的欄位。上下車點用存下來的完整地點。
 export function demandFromLastSetup(username: string, setup: LastSetup): RiderDemand {
-  const pickup = rememberPlace(setup.pickup)
-  const dropoff = rememberPlace(setup.dropoff)
+  const { originId: _oldOrigin, destinationId: _oldDest, ...demand } = setup.demand as RiderDemand & {
+    // 第 4 步以前存的資料還有地點代號，丟掉不用。
+    originId?: unknown
+    destinationId?: unknown
+  }
   return {
     ...blankDemand(username),
-    ...setup.demand,
+    ...demand,
     name: username,
-    originId: pickup.id,
-    destinationId: dropoff.id,
+    origin: setup.pickup,
+    destination: setup.dropoff,
   }
 }

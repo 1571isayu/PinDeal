@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cloneRider } from '../src/data.ts'
 import { usernameForRider, type MatchRecord } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
-import { placeById } from '../src/geo.ts'
 import type { RiderId } from '../src/types.ts'
 import { createApi } from './api.ts'
 
@@ -43,8 +42,8 @@ function joinBody(id: RiderId): MatchJoinBody {
     username: usernameForRider(id),
     demand,
     routePage: snapshotRoutePage({
-      pickup: placeById(demand.originId),
-      dropoff: placeById(demand.destinationId),
+      pickup: demand.origin!,
+      dropoff: demand.destination!,
       soloDurationMin: 12,
       soloDistanceKm: 2.4,
       extraTimeMin: demand.maxDetourMin,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { cloneRider } from '../data'
-import { placeById } from '../geo'
 import {
   hitsWall,
   runMatch,
@@ -139,8 +138,8 @@ function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cl
     username: usernameForRider(id),
     demand,
     routePage: snapshotRoutePage({
-      pickup: placeById(demand.originId),
-      dropoff: placeById(demand.destinationId),
+      pickup: demand.origin!,
+      dropoff: demand.destination!,
       soloDurationMin: 12,
       soloDistanceKm: 2.4,
       extraTimeMin: demand.maxDetourMin,

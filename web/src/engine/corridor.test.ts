@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { POSTER_RIDERS } from '../data'
-import { placeById } from '../geo'
 import {
   circlesIntersect,
   commonMeetPoint,
@@ -57,16 +56,16 @@ describe('groupHasCommonIntersection', () => {
     const origins = (['A', 'B', 'C', 'D'] as const).map((id) => {
       const rider = POSTER_RIDERS[id]
       return riderCircles(
-        placeById(rider.originId),
-        placeById(rider.destinationId),
+        rider.origin!,
+        rider.destination!,
         rider.maxWalkMin,
       ).origin
     })
     const dests = (['A', 'B', 'C', 'D'] as const).map((id) => {
       const rider = POSTER_RIDERS[id]
       return riderCircles(
-        placeById(rider.originId),
-        placeById(rider.destinationId),
+        rider.origin!,
+        rider.destination!,
         rider.maxWalkMin,
       ).dest
     })
@@ -114,16 +113,16 @@ describe('commonMeetPoint', () => {
     const origins = (['A', 'B', 'C', 'D'] as const).map((id) => {
       const rider = POSTER_RIDERS[id]
       return riderCircles(
-        placeById(rider.originId),
-        placeById(rider.destinationId),
+        rider.origin!,
+        rider.destination!,
         rider.maxWalkMin,
       ).origin
     })
     const dests = (['A', 'B', 'C', 'D'] as const).map((id) => {
       const rider = POSTER_RIDERS[id]
       return riderCircles(
-        placeById(rider.originId),
-        placeById(rider.destinationId),
+        rider.origin!,
+        rider.destination!,
         rider.maxWalkMin,
       ).dest
     })
