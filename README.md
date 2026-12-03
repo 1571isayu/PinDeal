@@ -11,7 +11,8 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 ## Demo
 
 - **本機執行**：見下方 [快速開始](#快速開始)
-- **Demo 帳號**：`Yu` / `Chiang` / `Lin` / `Yang`（只輸入 username，不需要密碼）
+- **Demo 帳號**：`Yu` / `Chiang` / `Lin` / `Yang`（密碼留空即可登入）
+- **一般帳號**：登入頁點「Create an account」註冊（帳號 3–20 個英文字母、數字或底線；密碼至少 8 個字元）
 - **評審用 Agent 劇場**：啟動後開 `<Network URL>/agent-theater/`
 
 ## 核心功能
@@ -97,9 +98,9 @@ PinDeal/
 │   ├── .env.example                  # OPENROUTER_API_KEY、VITE_GOOGLE_MAPS_API_KEY
 │   ├── server/
 │   │   ├── index.ts                  # 正式模式 server：API + 打包後的前端 + 評審頁（npm start）
-│   │   ├── api.ts                    # Match API：login / join / match / reset（開發與正式共用）
+│   │   ├── api.ts                    # API：register / login / logout / me / join / match / reset（開發與正式共用）
 │   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
-│   │   ├── users.ts                  # SQLite 帳號（只存 id + username，種子 4 人）
+│   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token；種子 4 個 demo 帳號
 │   │   ├── matchStore.ts             # 團檔讀寫、加入、閒置成團、flushHold
 │   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
 │   └── src/
@@ -160,8 +161,8 @@ web/server/
 ├── matchStore.test.ts                # 加入、成團、閒置計時
 ├── matchStore.full.test.ts           # 滿 4 人與重新加入
 ├── matchStore.geometry.test.ts       # 步行圈交集與 walk_circles_miss
-└── users.test.ts                     # 帳號種子與登入
-├── api.test.ts                       # API 路由：登入、配對、reset
+├── users.test.ts                     # 帳號、密碼、token、舊資料庫升級
+├── api.test.ts                       # API 路由：註冊、登入、登出、配對需登入
 ├── index.test.ts                     # 正式 server：靜態檔、評審頁、路徑安全
 web/src/engine/
 ├── match.test.ts                     # 成交流程與牆踢
@@ -181,12 +182,15 @@ web/src/engine/
 | UI | React 19 + TypeScript + React Router（手機優先，桌面顯示手機框） |
 | 地圖 | Leaflet；Google Maps（選點、路徑，可選） |
 | 後端 | Node `http` server（`server/index.ts`）；開發時同一套 API 掛在 Vite 上 |
-| 資料 | SQLite（`better-sqlite3`，只存帳號）+ JSON 團檔 |
+| 資料 | SQLite（`better-sqlite3`：帳號、密碼雜湊、登入 token）+ JSON 團檔 |
 | LLM | OpenRouter（`openrouter/auto`，可選，只潤飾 theater） |
 | 測試 | Vitest |
 | Lint | oxlint |
 
 ### 設計決策
+
+- **帳號與登入**：密碼用 scrypt 加 salt 雜湊後存放，不存明碼。登入後伺服器發一個 token，存在分頁的 `sessionStorage`，每個請求用 `Authorization: Bearer` 帶上。不用 cookie，因為 cookie 整個瀏覽器共用，demo 需要同一個瀏覽器的 4 個分頁登入 4 個人。加入配對時，帳號名稱以 token 為準，不信任前端送來的名稱。
+- **團內代號依加入順序**：第 1 個加入的人是 A，第 2 個是 B，跟帳號無關。所以任何帳號都可以加入任何一團。
 
 - **LLM 不決定成交**：唯一的成交邏輯是 `runMatch`，v1 / v2、分數、多數決都由程式算出。OpenRouter 只能改寫這位乘客的英文 theater，失敗就用本地 `buildTheater()`。這樣 demo 在沒有網路或沒有 key 時也能穩定跑完。
 - **乘客不上場**：乘客不議價、不投票、不選軸。只在配對前設好牆，然後等結果。協商由 Agent 代替。

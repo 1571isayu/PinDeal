@@ -41,14 +41,17 @@
 
 **完成條件：** 不用 Vite dev server 也能跑整個流程；現有測試全過。
 
-## 第 2 步：帳號
+## 第 2 步：帳號 ✅
 
 **現在：** 只有 Yu、Chiang、Lin、Yang，打名字就登入。每個帳號固定對應一個字母（`Yu=A`），`RiderId` 型別只有 `'A' | 'B' | 'C' | 'D'`。
 
-- [ ] `users` 表加上密碼雜湊（或手機驗證）；新增 `/api/register`
-- [ ] 登入改用 session cookie，不再只靠 `sessionStorage` 的名字
-- [ ] 乘客的 `riderId` 改成「在這一團裡的字母」，進團時才指定 A–D，不再綁帳號
-- [ ] demo 帳號保留，但標成 demo
+- [x] `users` 表加上密碼雜湊（scrypt + salt）；舊資料庫自動補欄位；新增 `/api/register`、`/api/logout`、`/api/me`
+- [x] 登入後發 token（存在分頁的 `sessionStorage`，用 `Authorization: Bearer` 帶上）。不用 cookie：demo 需要同一個瀏覽器的每個分頁登入不同的人
+- [x] 加入配對必須登入；帳號名稱來自 token，不信任前端送的名稱
+- [x] 乘客的 `riderId` 改成團內加入順序（第 1 人 A），不再綁帳號
+- [x] demo 帳號保留，密碼留空即可登入
+- [x] 登入頁加上密碼欄與「Create an account」
+- [ ] 之後再做：`/api/match/reset` 仍不需登入；`GET /api/match` 仍回傳整團資料（前端只顯示自己的）。第 5 步改資料庫時一起處理
 
 **完成條件：** 新使用者可以註冊、登入；demo 帳號照常可用。
 

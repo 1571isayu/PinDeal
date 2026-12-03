@@ -3,7 +3,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
 import { flushHold, isJoinMatchError, joinMatch, resetMatch } from './matchStore.ts'
-import { findUserByUsername, openUsersDb, seedUsers } from './users.ts'
+import {
+  createSession,
+  deleteSession,
+  openUsersDb,
+  registerUser,
+  seedUsers,
+  userForToken,
+  verifyLogin,
+  type UserRecord,
+} from './users.ts'
 
 export type ApiOptions = {
   // storage/ 在 repo 根目錄。不可放在 Vite public/。public/ 會被靜態送出。
@@ -26,22 +35,45 @@ export function createApi(options: ApiOptions): ApiHandler {
   return (req, res) => {
     const url = req.url?.split('?')[0] ?? ''
 
-    if (url === '/api/login' && req.method === 'POST') {
+    if (url === '/api/register' && req.method === 'POST') {
       void (async () => {
-        let username = ''
-        try {
-          const payload = JSON.parse((await readBody(req)) || '{}') as { username?: unknown }
-          username = typeof payload.username === 'string' ? payload.username : ''
-        } catch {
-          username = ''
-        }
-        const user = findUserByUsername(db, username)
-        if (!user) {
-          sendJson(res, 404, { error: 'unknown_user' })
+        const body = await readJson(req)
+        const result = registerUser(db, text(body.username), text(body.password))
+        if (!result.ok) {
+          sendJson(res, result.error === 'username_taken' ? 409 : 400, { error: result.error })
           return
         }
-        sendJson(res, 200, { id: user.id, username: user.username, riderId: user.riderId })
+        sendJson(res, 200, sessionBody(result.user, createSession(db, result.user.id)))
       })()
+      return true
+    }
+
+    if (url === '/api/login' && req.method === 'POST') {
+      void (async () => {
+        const body = await readJson(req)
+        const user = verifyLogin(db, text(body.username), text(body.password))
+        if (!user) {
+          sendJson(res, 401, { error: 'bad_login' })
+          return
+        }
+        sendJson(res, 200, sessionBody(user, createSession(db, user.id)))
+      })()
+      return true
+    }
+
+    if (url === '/api/logout' && req.method === 'POST') {
+      deleteSession(db, bearerToken(req))
+      sendJson(res, 200, { ok: true })
+      return true
+    }
+
+    if (url === '/api/me' && req.method === 'GET') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      sendJson(res, 200, { username: user.username, isDemo: user.isDemo })
       return true
     }
 
@@ -59,10 +91,17 @@ export function createApi(options: ApiOptions): ApiHandler {
     }
 
     if (url === '/api/match/join' && req.method === 'POST') {
+      // 加入配對必須登入。帳號名稱來自登入 token，不信任 body 裡的 username。
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
       void (async () => {
         try {
           const payload = JSON.parse((await readBody(req)) || '{}') as MatchJoinBody
-          sendJson(res, 200, await joinMatch(matchFile, payload, { apiKey }))
+          const body = { ...payload, username: user.username }
+          sendJson(res, 200, await joinMatch(matchFile, body, { apiKey }))
         } catch (error) {
           if (isJoinMatchError(error)) {
             sendJson(res, 409, { error: error.error })
@@ -81,6 +120,29 @@ export function createApi(options: ApiOptions): ApiHandler {
     }
     return false
   }
+}
+
+function sessionBody(user: UserRecord, token: string) {
+  return { token, username: user.username, isDemo: user.isDemo }
+}
+
+// 登入 token 放在 Authorization: Bearer <token>。不用 cookie：同一個瀏覽器的每個分頁可以登入不同帳號（demo 需要）。
+export function bearerToken(req: IncomingMessage): string {
+  const header = req.headers.authorization ?? ''
+  return header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : ''
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  try {
+    const value = JSON.parse((await readBody(req)) || '{}') as unknown
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
 }
 
 function readBody(req: IncomingMessage): Promise<string> {

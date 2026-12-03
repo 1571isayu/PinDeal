@@ -6,7 +6,7 @@ import { MATCH_POLL_MS } from './matchApi'
 import {
   majorityNeeded,
   runMatch,
-  USERNAME_TO_RIDER,
+  letterAt,
   usernameForRider,
   type MatchRecord,
   type MatchSeed,
@@ -106,10 +106,10 @@ describe('judgeThread collecting', () => {
     expect(blocks.some((block) => block.kind === 'pitch' || block.kind === 'score')).toBe(false)
   })
 
-  it('Chiang join 只寫 Agent C', () => {
+  it('第一個加入的人是 Agent A，跟帳號無關', () => {
     const blob = flatten(judgeThread(collectingOf('C')))
-    expect(blob).toMatch(/Agent C/)
-    expect(blob).not.toMatch(/Agent A/)
+    expect(blob).toMatch(/Agent A/)
+    expect(blob).not.toMatch(/Agent C/)
     expect(blob).not.toMatch(/Chiang/)
   })
 
@@ -193,7 +193,7 @@ describe('judgeThread settled', () => {
     expect(closeText).toMatch(/No wall kick/)
 
     const expected = boardLetters(record)
-    const joinLetters = record.joins.map((join) => USERNAME_TO_RIDER[join.username])
+    const joinLetters = record.joins.map((_, index) => letterAt(index))
     const pitches = blocks.filter((block) => block.kind === 'pitch').map((block) => {
       return block.kind === 'pitch' ? block.letter : '?'
     })

@@ -70,21 +70,65 @@ describe('createApi 淺層', () => {
   })
 })
 
+function postAuth(url: string, body: unknown, token = ''): Promise<Response> {
+  return fetch(`${base}${url}`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: JSON.stringify(body),
+  })
+}
+
+async function tokenFor(username: string, password = ''): Promise<string> {
+  const res = await post('/api/login', { username, password })
+  return ((await res.json()) as { token: string }).token
+}
+
 describe('createApi 登入', () => {
-  it('demo 帳號登入成功，大小寫不分', async () => {
-    const res = await post('/api/login', { username: 'yu' })
+  it('demo 帳號不填密碼可以登入，大小寫不分，回傳 token', async () => {
+    const res = await post('/api/login', { username: 'yu', password: '' })
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ username: 'Yu', riderId: 'A' })
+    const body = (await res.json()) as { token: string; username: string; isDemo: boolean }
+    expect(body).toMatchObject({ username: 'Yu', isDemo: true })
+    expect(body.token).toMatch(/^[0-9a-f]{64}$/)
   })
 
-  it('不存在的帳號回 404', async () => {
-    const res = await post('/api/login', { username: 'bob' })
-    expect(res.status).toBe(404)
+  it('不存在的帳號回 401', async () => {
+    const res = await post('/api/login', { username: 'bob', password: 'secret123' })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'bad_login' })
   })
 
-  it('壞掉的 JSON 當成空帳號，回 404', async () => {
+  it('壞掉的 JSON 回 401', async () => {
     const res = await fetch(`${base}/api/login`, { method: 'POST', body: '{oops' })
-    expect(res.status).toBe(404)
+    expect(res.status).toBe(401)
+  })
+})
+
+describe('createApi 註冊與登出', () => {
+  it('註冊成功後直接登入，可以用密碼再登入', async () => {
+    const res = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ username: 'mia_01', isDemo: false })
+    expect((await post('/api/login', { username: 'mia_01', password: 'secret123' })).status).toBe(200)
+    expect((await post('/api/login', { username: 'mia_01', password: 'wrongpass' })).status).toBe(401)
+  })
+
+  it('註冊錯誤：格式回 400，重複回 409', async () => {
+    expect((await post('/api/register', { username: 'ab', password: 'secret123' })).status).toBe(400)
+    expect((await post('/api/register', { username: 'mia_01', password: 'short' })).status).toBe(400)
+    await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    const dup = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    expect(dup.status).toBe(409)
+    expect(await dup.json()).toEqual({ error: 'username_taken' })
+  })
+
+  it('/api/me 用 token 查帳號；登出後 token 失效', async () => {
+    const token = await tokenFor('Chiang')
+    const me = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(await me.json()).toEqual({ username: 'Chiang', isDemo: true })
+    await postAuth('/api/logout', {}, token)
+    const after = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(after.status).toBe(401)
   })
 })
 
@@ -95,10 +139,39 @@ describe('createApi 配對流程', () => {
     expect(record.joins).toEqual([])
   })
 
+  it('沒有登入不能加入', async () => {
+    const res = await post('/api/match/join', joinBody('A'))
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'not_logged_in' })
+  })
+
+  it('帳號名稱來自 token，不是 body', async () => {
+    const token = await tokenFor('Lin')
+    // body 假冒 Yu，伺服器仍記成 Lin。
+    const res = await postAuth('/api/match/join', joinBody('A'), token)
+    const record = (await res.json()) as MatchRecord
+    expect(record.joins.map((join) => join.username)).toEqual(['Lin'])
+  })
+
+  it('新註冊的帳號可以跟 demo 帳號同一團', async () => {
+    const reg = await post('/api/register', { username: 'mia_01', password: 'secret123' })
+    const miaToken = ((await reg.json()) as { token: string }).token
+    await postAuth('/api/match/join', joinBody('A'), miaToken)
+    let record: MatchRecord | null = null
+    for (const id of ['B', 'C', 'D'] as const) {
+      const res = await postAuth('/api/match/join', joinBody(id), await tokenFor(usernameForRider(id)))
+      expect(res.status).toBe(200)
+      record = (await res.json()) as MatchRecord
+    }
+    expect(record?.status).toBe('settled')
+    // 團內代號依加入順序：第一個加入的 mia_01 是 A。
+    expect(record?.riders.find((rider) => rider.username === 'mia_01')?.riderId).toBe('A')
+  })
+
   it('四人加入後立刻成交，reset 後清空', async () => {
     let record: MatchRecord | null = null
     for (const id of ['A', 'B', 'C', 'D'] as const) {
-      const res = await post('/api/match/join', joinBody(id))
+      const res = await postAuth('/api/match/join', joinBody(id), await tokenFor(usernameForRider(id)))
       expect(res.status).toBe(200)
       record = (await res.json()) as MatchRecord
     }
@@ -112,7 +185,12 @@ describe('createApi 配對流程', () => {
   })
 
   it('壞掉的加入請求回 400', async () => {
-    const res = await fetch(`${base}/api/match/join`, { method: 'POST', body: '{oops' })
+    const token = await tokenFor('Yu')
+    const res = await fetch(`${base}/api/match/join`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: '{oops',
+    })
     expect(res.status).toBe(400)
   })
 })

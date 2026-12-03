@@ -1,8 +1,7 @@
-import type { Username } from '../types.ts'
 import { projectOntoSegment } from './corridor.ts'
 import { parseDemand } from './parse.ts'
 import { holdRemainingMs } from './hold.ts'
-import { majorityNeeded, USERNAME_TO_RIDER, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
+import { letterAt, majorityNeeded, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
 
 export const JUDGE_POLL_MS = 2000
@@ -58,7 +57,8 @@ export function judgeThread(record: MatchRecord, nowMs = Date.now()): JudgeBlock
 }
 
 function collectingThread(record: MatchRecord, nowMs: number): JudgeBlock[] {
-  const letters = record.joins.map((join) => letterOf(join.username))
+  // 等待中的人依加入順序標 A–D，跟成交後的團內代號一致。
+  const letters = record.joins.map((_, index) => letterAt(index))
   const room = letters.length === 0 ? '' : ` In the room: ${agentList(letters)}.`
   const remaining = Math.ceil(holdRemainingMs(record.joins.length, record.lastJoinAt, nowMs) / 1000)
   return [
@@ -216,10 +216,6 @@ function heldCopy(riders: MatchRider[]): string {
 function kickCopy(kicked: MatchRider[]): string {
   if (kicked.length === 0) return 'No wall kick.'
   return `Wall kick: ${sortByLetter(kicked).map((rider) => `Agent ${rider.riderId}`).join(' · ')}.`
-}
-
-function letterOf(username: Username): JudgeLetter {
-  return USERNAME_TO_RIDER[username]
 }
 
 function letterTail(letters: JudgeLetter[]): string {

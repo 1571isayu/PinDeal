@@ -1,4 +1,4 @@
-import type { RiderDemand, RiderId, StructuredDemand, Username } from '../types.ts'
+import type { DemoUsername, RiderDemand, RiderId, StructuredDemand, Username } from '../types.ts'
 import { parseDemand } from './parse.ts'
 import type { MatchJoinBody, RoutePageSnapshot } from './routePage.ts'
 import { planShareRoute, type ShareRoutePlan } from './shareRoute.ts'
@@ -73,9 +73,11 @@ export type WallInput = {
   luggageCount: number
 }
 
-export const USERNAMES: Username[] = ['Yu', 'Chiang', 'Lin', 'Yang']
+// demo 帳號。不需密碼。
+export const USERNAMES: DemoUsername[] = ['Yu', 'Chiang', 'Lin', 'Yang']
 
-export const USERNAME_TO_RIDER: Record<Username, RiderId> = {
+// demo 帳號對應 data.ts 的人設。不是團內代號：團內代號依加入順序決定，見 RIDER_LETTERS。
+export const USERNAME_TO_RIDER: Record<DemoUsername, RiderId> = {
   Yu: 'A',
   Lin: 'B',
   Chiang: 'C',
@@ -87,13 +89,32 @@ const WALK_GIVE_MIN = 2
 const SHARE_METER_RATIO = 0.72
 const V1_RIDE_EXTRA_CAP = 4
 
+// 團內代號依加入順序：第 1 人 A，第 2 人 B，以此類推。
+export const RIDER_LETTERS: RiderId[] = ['A', 'B', 'C', 'D']
+
+export function letterAt(index: number): RiderId {
+  const letter = RIDER_LETTERS[index]
+  if (!letter) throw new Error('match_full')
+  return letter
+}
+
+export function isDemoUsername(value: string): value is DemoUsername {
+  return USERNAMES.some((name) => name === value)
+}
+
+// demo 帳號回傳人設代號；其他帳號回傳 null。
+export function demoPresetFor(username: string): RiderId | null {
+  const name = normalizeUsername(username)
+  return isDemoUsername(name) ? USERNAME_TO_RIDER[name] : null
+}
+
 export function normalizeUsername(raw: string): string {
   const trimmed = raw.trim()
   const hit = USERNAMES.find((name) => name.toLowerCase() === trimmed.toLowerCase())
   return hit ?? trimmed
 }
 
-export function usernameForRider(id: RiderId): Username {
+export function usernameForRider(id: RiderId): DemoUsername {
   switch (id) {
     case 'A':
       return 'Yu'
@@ -181,7 +202,7 @@ export function pitchFromDemand(demand: RiderDemand): Pitch | null {
 }
 
 export function runMatch(seeds: MatchSeed[]): MatchRecord {
-  const prepared = seeds.map((seed) => prepareRider(seed))
+  const prepared = seeds.map((seed, index) => prepareRider(seed, index))
   const joins = prepared.map(toJoin)
   if (prepared.length < 2) {
     return {
@@ -272,14 +293,14 @@ function emptySlice(soloRideMin: number, soloFare: number): OfferSlice {
   }
 }
 
-function prepareRider(seed: MatchSeed): MatchRider {
+function prepareRider(seed: MatchSeed, index: number): MatchRider {
   const routePage = seed.routePage
   const soloRideMin = routePage.soloDurationMin
   const soloFare = soloFareFromPage(routePage)
   const blank = emptySlice(soloRideMin, soloFare)
   return {
     username: seed.username,
-    riderId: USERNAME_TO_RIDER[seed.username],
+    riderId: letterAt(index),
     routePage,
     demand: seed.demand,
     structured: parseDemand(seed.demand),

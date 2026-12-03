@@ -1,11 +1,9 @@
-import { USERNAMES, USERNAME_TO_RIDER, normalizeUsername, type Username } from './engine/match'
-import type { RiderId } from './types'
+import { demoPresetFor, normalizeUsername } from './engine/match'
+import type { RiderId, Username } from './types'
 
+// 每個分頁各自登入（demo 需要 4 個分頁登入 4 個人），所以存在 sessionStorage，不用 localStorage 或 cookie。
 export const SESSION_USERNAME_KEY = 'pindeal.username'
-
-export function isUsername(value: string): value is Username {
-  return USERNAMES.some((name) => name === value)
-}
+export const SESSION_TOKEN_KEY = 'pindeal.token'
 
 function sessionStore(): Storage | null {
   try {
@@ -17,40 +15,92 @@ function sessionStore(): Storage | null {
 
 export function readSessionUsername(): Username | null {
   const raw = sessionStore()?.getItem(SESSION_USERNAME_KEY)
-  if (!raw) return null
-  const username = normalizeUsername(raw)
-  return isUsername(username) ? username : null
+  if (!raw || !readSessionToken()) return null
+  return normalizeUsername(raw)
 }
 
-export function writeSessionUsername(name: Username): void {
-  sessionStore()?.setItem(SESSION_USERNAME_KEY, name)
+export function readSessionToken(): string {
+  return sessionStore()?.getItem(SESSION_TOKEN_KEY) ?? ''
+}
+
+export function writeSession(username: Username, token: string): void {
+  sessionStore()?.setItem(SESSION_USERNAME_KEY, username)
+  sessionStore()?.setItem(SESSION_TOKEN_KEY, token)
 }
 
 export function clearSessionUsername(): void {
   sessionStore()?.removeItem(SESSION_USERNAME_KEY)
+  sessionStore()?.removeItem(SESSION_TOKEN_KEY)
 }
 
+// demo 帳號回傳人設代號；一般帳號回傳 null。
 export function readSessionRiderId(): RiderId | null {
   const username = readSessionUsername()
-  return username ? USERNAME_TO_RIDER[username] : null
+  return username ? demoPresetFor(username) : null
 }
 
-export type LoginResult = { ok: true; username: Username } | { ok: false }
+export function authHeaders(): Record<string, string> {
+  const token = readSessionToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
-export async function loginWithUsername(raw: string): Promise<LoginResult> {
+export type AuthError = 'bad_login' | 'bad_username' | 'bad_password' | 'username_taken' | 'network'
+
+export type AuthResult = { ok: true; username: Username } | { ok: false; error: AuthError }
+
+export function authErrorCopy(error: AuthError): string {
+  switch (error) {
+    case 'bad_login':
+      return 'Wrong username or password.'
+    case 'bad_username':
+      return 'Username must be 3–20 letters, numbers, or underscores.'
+    case 'bad_password':
+      return 'Password must be at least 8 characters.'
+    case 'username_taken':
+      return 'This username is taken.'
+    case 'network':
+      return 'Could not reach the server. Try again.'
+    default: {
+      const _exhaustive: never = error
+      return _exhaustive
+    }
+  }
+}
+
+const AUTH_ERRORS: AuthError[] = ['bad_login', 'bad_username', 'bad_password', 'username_taken']
+
+async function postAuth(url: string, username: string, password: string): Promise<AuthResult> {
   try {
-    const response = await fetch('/api/login', {
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: raw }),
+      body: JSON.stringify({ username, password }),
     })
-    if (!response.ok) return { ok: false }
-    const body = (await response.json()) as { username?: unknown }
-    const username = typeof body.username === 'string' ? normalizeUsername(body.username) : ''
-    if (!isUsername(username)) return { ok: false }
-    writeSessionUsername(username)
-    return { ok: true, username }
+    const body = (await response.json()) as { token?: unknown; username?: unknown; error?: unknown }
+    if (!response.ok || typeof body.token !== 'string' || typeof body.username !== 'string') {
+      const error = AUTH_ERRORS.find((code) => code === body.error) ?? 'bad_login'
+      return { ok: false, error }
+    }
+    writeSession(body.username, body.token)
+    return { ok: true, username: body.username }
   } catch {
-    return { ok: false }
+    return { ok: false, error: 'network' }
+  }
+}
+
+// demo 帳號（Yu、Chiang、Lin、Yang）密碼留空。
+export function login(username: string, password: string): Promise<AuthResult> {
+  return postAuth('/api/login', username, password)
+}
+
+export function register(username: string, password: string): Promise<AuthResult> {
+  return postAuth('/api/register', username, password)
+}
+
+export async function logoutOnServer(): Promise<void> {
+  try {
+    await fetch('/api/logout', { method: 'POST', headers: authHeaders() })
+  } catch {
+    // 離線時只清本機。token 7 天後過期。
   }
 }

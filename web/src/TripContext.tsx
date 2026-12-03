@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { clearSessionUsername, readSessionRiderId, readSessionUsername } from './auth'
+import { clearSessionUsername, logoutOnServer, readSessionRiderId, readSessionUsername } from './auth'
 import { cloneRider, YOU_ID } from './data'
 import { usernameForRider, type MatchRecord } from './engine/match'
 import { type JoinMatchResult, postMatchJoin } from './engine/matchApi'
@@ -85,6 +85,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
+    void logoutOnServer()
     clearSessionUsername()
     setMatch(null)
     setPaid(false)

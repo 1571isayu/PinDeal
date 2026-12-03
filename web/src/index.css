@@ -184,6 +184,25 @@ button {
   margin: 0 0 12px;
 }
 
+.form-hint {
+  color: var(--mist);
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+
+.form-switch {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .panel {
   padding: 8px 16px;
 }
@@ -355,6 +374,7 @@ button {
 
 .field input[type='time'],
 .field input[type='text'],
+.field input[type='password'],
 .field textarea,
 .place-btn {
   width: 100%;

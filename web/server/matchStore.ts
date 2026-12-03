@@ -3,8 +3,7 @@ import path from 'node:path'
 import {
   normalizeUsername,
   runMatch,
-  USERNAME_TO_RIDER,
-  USERNAMES,
+  letterAt,
   type MatchRecord,
   type MatchSeed,
   type Username,
@@ -257,9 +256,10 @@ function rememberJoinPlaces(joins: MatchJoinBody[]): void {
   }
 }
 
-function toShareInput(body: MatchJoinBody) {
+// 團內代號依加入順序，跟 runMatch 一致。
+function toShareInput(body: MatchJoinBody, index: number) {
   return {
-    riderId: USERNAME_TO_RIDER[body.username],
+    riderId: letterAt(index),
     pickup: body.routePage.pickup,
     dropoff: body.routePage.dropoff,
     originCircle: body.routePage.originCircle,
@@ -292,7 +292,9 @@ function asJoinBody(body: MatchJoinBody): MatchJoinBody {
   return { username, demand: body.demand, routePage: body.routePage }
 }
 
-function asUsername(raw: string): Username | null {
+// 帳號是否存在由 API 檢查（登入 token）。這裡只檢查格式。
+function asUsername(raw: unknown): Username | null {
+  if (typeof raw !== 'string') return null
   const username = normalizeUsername(raw)
-  return USERNAMES.find((name) => name === username) ?? null
+  return username === '' ? null : username
 }

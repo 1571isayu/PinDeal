@@ -1,7 +1,8 @@
+import { authHeaders } from '../auth'
 import type { MatchRecord } from './match'
 import type { MatchJoinBody } from './routePage'
 
-export type JoinErrorCode = 'walk_circles_miss' | 'match_full'
+export type JoinErrorCode = 'walk_circles_miss' | 'match_full' | 'not_logged_in'
 
 export type JoinMatchResult =
   | { ok: true; record: MatchRecord }
@@ -15,6 +16,8 @@ export function joinErrorCopy(code: JoinErrorCode): string {
       return 'Your walk range does not meet this group.'
     case 'match_full':
       return 'This group is full.'
+    case 'not_logged_in':
+      return 'Your login expired. Log out and log in again.'
     default: {
       const _exhaustive: never = code
       return _exhaustive
@@ -23,7 +26,7 @@ export function joinErrorCopy(code: JoinErrorCode): string {
 }
 
 export function joinErrorMessage(error: unknown): string {
-  if (error === 'walk_circles_miss' || error === 'match_full') {
+  if (error === 'walk_circles_miss' || error === 'match_full' || error === 'not_logged_in') {
     return joinErrorCopy(error)
   }
   return 'Could not join this group.'
@@ -33,7 +36,7 @@ export async function postMatchJoin(body: MatchJoinBody): Promise<JoinMatchResul
   try {
     const response = await fetch('/api/match/join', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(body),
     })
     if (response.ok) {

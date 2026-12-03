@@ -1,6 +1,10 @@
 export type RiderId = 'A' | 'B' | 'C' | 'D'
 
-export type Username = 'Yu' | 'Chiang' | 'Lin' | 'Yang'
+// 任何已註冊的帳號名稱。
+export type Username = string
+
+// demo 帳號：不需密碼，設定頁帶入 data.ts 的人設。
+export type DemoUsername = 'Yu' | 'Chiang' | 'Lin' | 'Yang'
 
 export type Priority = 'time' | 'price' | 'comfort' | 'direct'
 
