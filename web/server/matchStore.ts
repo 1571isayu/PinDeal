@@ -62,6 +62,7 @@ export function emptyMatch(): MatchRecord {
     lastJoinAt: null,
     openedAt: null,
     holdMode: 'real',
+    trip: null,
   }
 }
 
@@ -138,6 +139,7 @@ function migrateMatch(raw: MatchRecord): MatchRecord {
       // 第 7 步以前的團沒有這兩個欄位。
       openedAt: raw.openedAt ?? lastJoinAt,
       holdMode: raw.holdMode ?? holdModeOf(lifted),
+      trip: null,
     }
   }
   return {
@@ -148,6 +150,8 @@ function migrateMatch(raw: MatchRecord): MatchRecord {
     lastJoinAt: raw.lastJoinAt ?? null,
     openedAt: raw.openedAt ?? null,
     holdMode: raw.holdMode ?? 'real',
+    // 第 8 步以前的團沒有整趟資料。
+    trip: raw.trip ?? null,
   }
 }
 
@@ -260,7 +264,7 @@ export async function leaveMatch(
       return readMatchById(store, record.id)
     case 'settled':
     case 'solo': {
-      const next = removeRider(record, username)
+      const next = removeRider(record, username, nowOf(options))
       if (next.riders.length === 0) {
         deleteGroup(store, record.id)
         return null
@@ -285,7 +289,7 @@ export async function rideSolo(
   const join = record?.joins.find((item) => sameUser(item.username, username))
   if (!join) return null
   await leaveMatch(store, username, options)
-  return writeMatch(store, { ...runMatch([toSeed(join)]), id: '' }, nowOf(options))
+  return writeMatch(store, { ...runMatch([toSeed(join)], nowOf(options)), id: '' }, nowOf(options))
 }
 
 function hasMember(group: MatchRecord, username: Username): boolean {
@@ -307,7 +311,7 @@ async function settle(
   joins: MatchJoinBody[],
   options: JoinMatchOptions,
 ): Promise<MatchRecord> {
-  const record = runMatch(joins.map(toSeed))
+  const record = runMatch(joins.map(toSeed), nowOf(options))
   const next = await applyTheaterRewrite(record, options)
   return writeMatch(store, { ...next, id: current.id }, nowOf(options))
 }
@@ -353,6 +357,7 @@ function collectingRecord(joins: MatchJoinBody[], lastJoinAt: string | null, ope
     lastJoinAt,
     openedAt,
     holdMode: holdModeOf(joins),
+    trip: null,
   }
 }
 

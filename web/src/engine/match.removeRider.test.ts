@@ -53,8 +53,8 @@ describe('removeRider 剩下的人重算', () => {
     expect(next.status).toBe('settled')
     const sharing = next.riders.filter((rider) => rider.outcome === 'share')
     expect(sharing).toHaveLength(3)
-    const pot = Math.round(0.72 * sharing.reduce((acc, rider) => acc + rider.v1.soloFare, 0))
-    expect(sharing.reduce((acc, rider) => acc + rider.finalFare, 0)).toBe(pot)
+    // 拿掉一人後重排一趟車，總額是新的整趟跳表。
+    expect(sharing.reduce((acc, rider) => acc + rider.finalFare, 0)).toBe(next.trip?.meter)
   })
 
   it('走廊計畫裡沒有拿掉的人', () => {

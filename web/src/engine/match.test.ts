@@ -195,7 +195,7 @@ describe('runMatch', () => {
     expect(record.riders.every((rider) => !rider.kicked)).toBe(true)
     expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
     const sharedMeter = record.riders.reduce((acc, rider) => acc + rider.finalFare, 0)
-    expect(sharedMeter).toBe(Math.round(0.72 * record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)))
+    expect(sharedMeter).toBe(record.trip?.meter)
   })
 
   it('踢完剩不到 2 人則全員獨乘', () => {

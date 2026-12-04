@@ -181,14 +181,19 @@ describe('runMatch：v1 與 v2 都不讓任何人撞牆', () => {
         const seeds = group.map((id, index) => seedFrom(id, index === 0 ? patch : {}))
         const record = runMatch(seeds)
         if (record.status !== 'settled') return
-        for (const rider of record.riders) {
+        // v1 就撞牆的人在協商前改自己搭；留下來協商的人 v1、v2 都不撞牆。
+        const sharing = record.riders.filter((rider) => !rider.kicked)
+        for (const rider of sharing) {
           const seed = seeds.find((item) => item.username === rider.username)!
           expect(hitsWall(rider.v1, wallsOfSeed(seed))).toBe(false)
           expect(hitsWall(rider.v2, wallsOfSeed(seed))).toBe(false)
-          expect(rider.kicked).toBe(false)
         }
-        const v1Sum = record.riders.reduce((acc, rider) => acc + rider.v1.fare, 0)
-        const v2Sum = record.riders.reduce((acc, rider) => acc + rider.v2.fare, 0)
+        for (const rider of record.riders.filter((item) => item.kicked)) {
+          expect(rider.outcome).toBe('solo')
+          expect(rider.finalFare).toBe(rider.v1.soloFare)
+        }
+        const v1Sum = sharing.reduce((acc, rider) => acc + rider.v1.fare, 0)
+        const v2Sum = sharing.reduce((acc, rider) => acc + rider.v2.fare, 0)
         expect(v2Sum).toBe(v1Sum)
       })
     }

@@ -67,7 +67,7 @@ describe('hsinchu corridor fares', () => {
     expect(lin?.v1.soloFare).not.toBe(145)
   })
 
-  it('共乘總額仍是 0.72 倍獨乘和，且每人低於自己的獨乘', () => {
+  it('共乘總額是整趟共乘的跳表，照獨乘價比例分，且每人低於自己的獨乘', () => {
     const record = runMatch([
       corridorSeed('A', 3.2, 6, 20, 8),
       corridorSeed('B', 2.6, 5, 18, 10),
@@ -75,15 +75,14 @@ describe('hsinchu corridor fares', () => {
     const yu = record.riders.find((rider) => rider.username === 'Yu')
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     const solos = [yu?.v1.soloFare ?? 0, lin?.v1.soloFare ?? 0]
-    const totalMeter = Math.round(0.72 * (solos[0]! + solos[1]!))
+    const totalMeter = record.trip?.meter ?? 0
     const split = splitBySolo(solos, totalMeter)
     expect(record.status).toBe('settled')
     expect(record.adopted).toBe('v1')
-    expect(totalMeter).toBe(205)
+    expect(totalMeter).toBeGreaterThan(0)
+    expect(totalMeter).toBeLessThan(solos[0]! + solos[1]!)
     expect(yu?.finalFare).toBe(split[0])
     expect(lin?.finalFare).toBe(split[1])
-    expect(yu?.finalFare).toBe(108)
-    expect(lin?.finalFare).toBe(97)
     expect(yu?.finalFare).toBeLessThan(yu?.v1.soloFare ?? 0)
     expect(lin?.finalFare).toBeLessThan(lin?.v1.soloFare ?? 0)
   })
@@ -146,8 +145,9 @@ describe('hsinchu corridor fares', () => {
     expect(chiangR?.v1.walkMin).toBeGreaterThanOrEqual(5)
     expect(yuR?.v1.soloFare).toBe(125)
     expect(chiangR?.v1.soloFare).toBe(125)
-    expect(yuR?.finalFare).toBe(90)
-    expect(chiangR?.finalFare).toBe(90)
+    // 兩人獨乘價相同，整趟共乘跳表平分。
+    expect(yuR?.finalFare).toBe(chiangR?.finalFare)
+    expect((yuR?.finalFare ?? 0) + (chiangR?.finalFare ?? 0)).toBe(record.trip?.meter)
     expect(yuR?.finalFare).toBeLessThan(yuR?.v1.soloFare ?? 0)
     expect(chiangR?.finalFare).toBeLessThan(chiangR?.v1.soloFare ?? 0)
   })

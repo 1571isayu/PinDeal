@@ -150,16 +150,18 @@ describe('judgeThread settled', () => {
     expect(flatten(judgeThread(record))).not.toMatch(/Yu|Chiang|Lin|Yang/)
   })
 
-  it('v1 寫獨乘跳表與 0.72 總額', () => {
+  it('v1 寫獨乘跳表與整趟共乘的跳表', () => {
     const record = runMatch([seedFrom('A'), seedFrom('B')])
     const v1 = judgeThread(record).find((block) => block.kind === 'mind' && block.title.includes('v1'))
     const text = v1 && v1.kind === 'mind' ? v1.lines.join(' ') : ''
-    expect(text).toMatch(/0\.72/)
+    expect(text).toMatch(/One shared ride: [\d.]+ km, \d+ min/)
     for (const rider of record.riders) {
       expect(text).toContain(`NT$${rider.v1.soloFare}`)
     }
     const soloSum = record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
-    expect(text).toContain(`NT$${Math.round(0.72 * soloSum)}`)
+    expect(text).toContain(`Meter NT$${record.trip?.meter}`)
+    expect(text).toContain(`solo sum NT$${soloSum}`)
+    expect(text).not.toContain('0.72')
   })
 
   it('score 含自己的 finalFare，Yes 僅當 scoreV2 > scoreV1', () => {

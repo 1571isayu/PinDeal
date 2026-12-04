@@ -73,7 +73,10 @@ function settledThread(record: MatchRecord): JudgeBlock[] {
   const yes = record.riders.filter((rider) => rider.scoreV2 > rider.scoreV1).length
   const need = majorityNeeded(record.riders.length)
   const soloSum = record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
-  const meter = Math.round(0.72 * soloSum)
+  const meter = record.trip?.meter ?? soloSum
+  const tripCopy = record.trip
+    ? `${record.trip.distanceKm.toFixed(1)} km, ${Math.round(record.trip.durationMin)} min`
+    : 'no shared trip'
   const kicked = record.riders.filter((rider) => rider.kicked)
   return [
     {
@@ -87,7 +90,7 @@ function settledThread(record: MatchRecord): JudgeBlock[] {
       lines: [
         'Corridor first. Each agent snaps inside its own Max walk.',
         `Solo meter: ${ordered.map((rider) => `${rider.riderId} NT$${rider.v1.soloFare}`).join(' · ')}.`,
-        `Shared meter = 0.72 × ${soloSum} = NT$${meter}. Split by solo ratio.`,
+        `One shared ride: ${tripCopy}. Meter NT$${meter} (solo sum NT$${soloSum}). Split by solo ratio.`,
         'v1 on the table. Waiting for one surplus pitch each.',
       ],
     },

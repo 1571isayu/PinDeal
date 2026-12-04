@@ -83,6 +83,7 @@ describe('matchStore', () => {
       lastJoinAt: null,
       openedAt: null,
       holdMode: 'real',
+      trip: null,
     })
     expect((store.prepare('SELECT COUNT(*) AS n FROM matches').get() as { n: number }).n).toBe(0)
   })

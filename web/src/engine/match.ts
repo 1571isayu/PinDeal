@@ -3,7 +3,8 @@ import type { HoldMode } from './hold.ts'
 import { parseDemand } from './parse.ts'
 import type { MatchJoinBody, RoutePageSnapshot } from './routePage.ts'
 import { planShareRoute, type ShareRoutePlan } from './shareRoute.ts'
-import { delaySecFromTrip, hsinchuMeter } from './taxiTariff.ts'
+import { sharedTrip } from './sharedTrip.ts'
+import { soloMeter } from './taxiTariff.ts'
 import { buildTheater } from './theater.ts'
 
 export type { Username }
@@ -63,6 +64,15 @@ export type MatchRecord = {
   openedAt: string | null
   // 等待規則：見 hold.ts。
   holdMode: HoldMode
+  // 成團後整趟共乘的距離、時間、總車資（一台車一次跳表）。沒有共乘時為 null。
+  trip: TripSummary | null
+}
+
+export type TripSummary = {
+  distanceKm: number
+  durationMin: number
+  meter: number
+  tariffId: string
 }
 
 export type MatchSeed = {
@@ -91,8 +101,6 @@ export const USERNAME_TO_RIDER: Record<DemoUsername, RiderId> = {
 
 const FARE_NUDGE = 8
 const WALK_GIVE_MIN = 2
-const SHARE_METER_RATIO = 0.72
-const V1_RIDE_EXTRA_CAP = 4
 
 // 團內代號依加入順序：第 1 人 A，第 2 人 B，以此類推。
 export const RIDER_LETTERS: RiderId[] = ['A', 'B', 'C', 'D']
@@ -206,8 +214,9 @@ export function pitchFromDemand(demand: RiderDemand): Pitch | null {
   }
 }
 
-export function runMatch(seeds: MatchSeed[]): MatchRecord {
-  const prepared = seeds.map((seed, index) => prepareRider(seed, index))
+// atMs：上車時間，用來判斷夜間加成。
+export function runMatch(seeds: MatchSeed[], atMs: number = Date.now()): MatchRecord {
+  const prepared = seeds.map((seed, index) => prepareRider(seed, index, atMs))
   const joins = prepared.map(toJoin)
   if (prepared.length < 2) {
     return {
@@ -220,11 +229,13 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       lastJoinAt: null,
       openedAt: null,
       holdMode: 'real',
+      trip: null,
     }
   }
 
-  const plan = sharePlanOf(prepared)
-  if (!plan) {
+  const fitted = fitV1(prepared, atMs)
+  const plan = fitted?.plan ?? null
+  if (!fitted || !plan) {
     return {
       id: 'current',
       status: 'solo',
@@ -235,16 +246,26 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       lastJoinAt: null,
       openedAt: null,
       holdMode: 'real',
+      trip: null,
     }
   }
 
-  const scored = scoreBothVersions(assignV2(assignV1(prepared, plan)))
+  const scored = scoreBothVersions(assignV2(fitted.v1))
   const adopted = adoptVersion(
     scored.map((rider) => rider.scoreV1),
     scored.map((rider) => rider.scoreV2),
   )
   const opened = scored.map((rider) => applyAdopted(rider, adopted))
-  const recomputed = silentRecompute(opened, plan)
+  const negotiated = silentRecompute(opened, plan, atMs, summaryOf(sharedTrip(fitted.v1, plan, atMs)))
+  // 依原本的加入順序放回 v1 就撞牆、沒參加協商的人。
+  const recomputed = {
+    ...negotiated,
+    riders: prepared.map(
+      (rider) =>
+        negotiated.riders.find((item) => item.riderId === rider.riderId) ??
+        fitted.dropped.find((item) => item.riderId === rider.riderId)!,
+    ),
+  }
   const remaining = recomputed.riders.filter((rider) => !rider.kicked)
   if (remaining.length < 2) {
     return {
@@ -257,6 +278,7 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       lastJoinAt: null,
       openedAt: null,
       holdMode: 'real',
+      trip: null,
     }
   }
   return {
@@ -266,6 +288,7 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
     joins,
     riders: recomputed.riders.map((rider) => withTheater(rider)),
     sharePlan: recomputed.sharePlan,
+    trip: recomputed.trip,
     lastJoinAt: null,
     openedAt: null,
     holdMode: 'real',
@@ -275,7 +298,7 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
 // 有人在成團後、叫車前取消：把他拿掉，剩下的人重算。
 // 重算跟牆踢後一樣：新的走廊計畫、依獨乘價比例分新的總額、再檢查一次牆。
 // 剩不到 2 人共乘時，全團改成各自獨乘。
-export function removeRider(record: MatchRecord, username: Username): MatchRecord {
+export function removeRider(record: MatchRecord, username: Username, atMs: number = Date.now()): MatchRecord {
   const isMe = (name: string) => name.toLowerCase() === username.toLowerCase()
   const joins = record.joins.filter((join) => !isMe(join.username))
   const others = record.riders.filter((rider) => !isMe(rider.username))
@@ -286,33 +309,53 @@ export function removeRider(record: MatchRecord, username: Username): MatchRecor
     joins,
     riders: others.map((rider) => withTheater(toSolo(rider))),
     sharePlan: null,
+    trip: null,
   })
   const sharing = others.filter((rider) => rider.outcome === 'share' && !rider.kicked)
   if (sharing.length < 2) return allSolo()
   const plan = sharePlanOf(sharing)
   if (!plan) return allSolo()
 
-  const solos = sharing.map((rider) => rider.v1.soloFare)
-  const totalMeter = Math.round(SHARE_METER_RATIO * solos.reduce((acc, fare) => acc + fare, 0))
-  const fares = splitBySolo(solos, totalMeter)
-  const resplit = others.map((rider) => {
-    const index = sharing.indexOf(rider)
-    if (index === -1) return rider
-    return {
-      ...rider,
-      outcome: 'share' as const,
-      finalWalkMin: plan.byRider[rider.riderId]?.walkMin ?? rider.finalWalkMin,
-      finalFare: fares[index] ?? rider.finalFare,
-    }
-  })
-  const recomputed = silentRecompute(resplit, plan)
+  const resplit = resplitShare(others, sharing, plan, atMs)
+  const recomputed = silentRecompute(resplit.riders, plan, atMs, resplit.trip)
   if (recomputed.riders.filter((rider) => !rider.kicked).length < 2) return allSolo()
   return {
     ...record,
     joins,
     riders: recomputed.riders.map((rider) => withTheater(rider)),
     sharePlan: recomputed.sharePlan,
+    trip: recomputed.trip,
   }
+}
+
+// 共乘的人照新的一趟車重算：總車資照獨乘價比例分；步行與乘車時間照新的計畫與路線。
+function resplitShare(
+  all: MatchRider[],
+  sharing: MatchRider[],
+  plan: ShareRoutePlan,
+  atMs: number,
+): { riders: MatchRider[]; trip: TripSummary } {
+  const trip = sharedTrip(sharing, plan, atMs)
+  const fares = splitBySolo(
+    sharing.map((rider) => rider.v1.soloFare),
+    trip.meter,
+  )
+  const riders = all.map((rider) => {
+    const index = sharing.indexOf(rider)
+    if (index === -1) return rider
+    return {
+      ...rider,
+      outcome: 'share' as const,
+      finalWalkMin: plan.byRider[rider.riderId]?.walkMin ?? rider.finalWalkMin,
+      finalRideMin: trip.rideMinByRider[rider.riderId] ?? rider.finalRideMin,
+      finalFare: fares[index] ?? rider.finalFare,
+    }
+  })
+  return { riders, trip: summaryOf(trip) }
+}
+
+function summaryOf(trip: ReturnType<typeof sharedTrip>): TripSummary {
+  return { distanceKm: trip.distanceKm, durationMin: trip.durationMin, meter: trip.meter, tariffId: trip.tariffId }
 }
 
 function unitRatio(numer: number, denom: number): number {
@@ -320,11 +363,13 @@ function unitRatio(numer: number, denom: number): number {
   return Math.min(1, Math.max(0, numer / denom))
 }
 
-function soloFareFromPage(page: RoutePageSnapshot): number {
-  return hsinchuMeter({
+// 自己搭的車資：上車地點的費率，此人自己路線的距離與時間。
+function soloFareFromPage(page: RoutePageSnapshot, atMs: number): number {
+  return soloMeter({
+    pickup: page.pickup,
     distanceKm: page.soloDistanceKm,
-    delaySec: delaySecFromTrip(page.soloDistanceKm, page.soloDurationMin),
-    night: false,
+    durationMin: page.soloDurationMin,
+    atMs,
   })
 }
 
@@ -349,10 +394,10 @@ function emptySlice(soloRideMin: number, soloFare: number): OfferSlice {
   }
 }
 
-function prepareRider(seed: MatchSeed, index: number): MatchRider {
+function prepareRider(seed: MatchSeed, index: number, atMs: number): MatchRider {
   const routePage = seed.routePage
   const soloRideMin = routePage.soloDurationMin
-  const soloFare = soloFareFromPage(routePage)
+  const soloFare = soloFareFromPage(routePage, atMs)
   const blank = emptySlice(soloRideMin, soloFare)
   return {
     username: seed.username,
@@ -401,16 +446,42 @@ function toJoin(rider: MatchRider): MatchJoinBody {
   }
 }
 
-function assignV1(riders: MatchRider[], plan: ShareRoutePlan): MatchRider[] {
+// 協商前先排除 v1 就撞牆的人（例如共乘路線讓他坐太久）。
+// 被排除的人改自己搭；剩下的人重新規劃路線與 v1，直到沒有人撞牆。
+// 剩不到 2 人時回 null。
+function fitV1(
+  prepared: MatchRider[],
+  atMs: number,
+): { plan: ShareRoutePlan; v1: MatchRider[]; dropped: MatchRider[] } | null {
+  let active = prepared
+  const dropped: MatchRider[] = []
+  for (let pass = 0; pass < prepared.length; pass += 1) {
+    if (active.length < 2) return null
+    const plan = sharePlanOf(active)
+    if (!plan) return null
+    const v1 = assignV1(active, plan, atMs)
+    const bad = v1.filter((rider) => hitsWall(rider.v1, wallsOf(rider.routePage)))
+    if (bad.length === 0) return { plan, v1, dropped }
+    const badIds = new Set(bad.map((rider) => rider.riderId))
+    for (const rider of active) {
+      if (badIds.has(rider.riderId)) dropped.push({ ...toSolo(rider), kicked: true })
+    }
+    active = active.filter((rider) => !badIds.has(rider.riderId))
+  }
+  return null
+}
+
+// v1：一台車跑一趟的跳表，照獨乘價比例分。乘車時間照共乘路線上此人上車到下車的時間。
+function assignV1(riders: MatchRider[], plan: ShareRoutePlan, atMs: number): MatchRider[] {
+  const trip = sharedTrip(riders, plan, atMs)
   const solos = riders.map((rider) => rider.v1.soloFare)
-  const totalMeter = Math.round(SHARE_METER_RATIO * solos.reduce((acc, fare) => acc + fare, 0))
-  const fares = splitBySolo(solos, totalMeter)
+  const fares = splitBySolo(solos, trip.meter)
   return riders.map((rider, index) => {
     const walkMin = plan.byRider[rider.riderId]?.walkMin
     if (walkMin == null) {
       return rider
     }
-    const rideMin = rider.v1.soloRideMin + Math.min(V1_RIDE_EXTRA_CAP, rider.routePage.extraTimeMin)
+    const rideMin = trip.rideMinByRider[rider.riderId] ?? rider.v1.soloRideMin
     return {
       ...rider,
       v1: {
@@ -569,12 +640,16 @@ function applyAdopted(rider: MatchRider, adopted: 'v1' | 'v2'): MatchRider {
   }
 }
 
+// 牆踢後靜默重算：踢掉撞牆的人，剩下的人照新的一趟車重算，再檢查一次牆。
 function silentRecompute(
   riders: MatchRider[],
   initialPlan: ShareRoutePlan,
-): { riders: MatchRider[]; sharePlan: ShareRoutePlan | null } {
+  atMs: number,
+  initialTrip: TripSummary,
+): { riders: MatchRider[]; sharePlan: ShareRoutePlan | null; trip: TripSummary | null } {
   let current = riders
   let sharePlan: ShareRoutePlan | null = initialPlan
+  let trip: TripSummary | null = initialTrip
   for (let pass = 0; pass < 4; pass += 1) {
     const marked = current.map((rider) => {
       if (rider.kicked) return rider
@@ -588,28 +663,20 @@ function silentRecompute(
       return { ...toSolo(rider), kicked: true }
     })
     const remaining = marked.filter((rider) => !rider.kicked)
-    if (remaining.length < 2) return { riders: marked, sharePlan: null }
+    if (remaining.length < 2) return { riders: marked, sharePlan: null, trip: null }
     const before = current.filter((rider) => rider.kicked).length
     const after = marked.filter((rider) => rider.kicked).length
-    if (after === before) return { riders: marked, sharePlan }
+    if (after === before) return { riders: marked, sharePlan, trip }
     const nextPlan = sharePlanOf(remaining)
     if (!nextPlan) {
-      return { riders: marked.map((rider) => ({ ...toSolo(rider), kicked: true })), sharePlan: null }
+      return { riders: marked.map((rider) => ({ ...toSolo(rider), kicked: true })), sharePlan: null, trip: null }
     }
     sharePlan = nextPlan
-    const solos = remaining.map((rider) => rider.v1.soloFare)
-    const totalMeter = Math.round(SHARE_METER_RATIO * solos.reduce((acc, fare) => acc + fare, 0))
-    const fares = splitBySolo(solos, totalMeter)
-    let cursor = 0
-    current = marked.map((rider) => {
-      if (rider.kicked) return rider
-      const fare = fares[cursor] ?? rider.finalFare
-      const walkMin = nextPlan.byRider[rider.riderId]?.walkMin ?? rider.finalWalkMin
-      cursor += 1
-      return { ...rider, outcome: 'share', finalWalkMin: walkMin, finalFare: fare }
-    })
+    const resplit = resplitShare(marked, remaining, nextPlan, atMs)
+    current = resplit.riders
+    trip = resplit.trip
   }
-  return { riders: current, sharePlan }
+  return { riders: current, sharePlan, trip }
 }
 
 function toSolo(rider: MatchRider): MatchRider {
