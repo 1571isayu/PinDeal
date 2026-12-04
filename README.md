@@ -38,14 +38,20 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 ### 步行圈成團
 - 不是到門口接送。每位乘客的上車圈之間要有共同交集，下車圈之間也要有
 - 先定出匿名走廊（corridor），每人再在自己的 Max walk 內走到走廊上的上下車點
-- 任一端沒有交集 → 回傳 `walk_circles_miss`，團維持等待狀態，不退回門到門接送
+- 加入某一團後任一端沒有交集 → 不能加入那一團（見下方配對池），不退回門到門接送
+
+### 配對池（誰跟誰一團）
+- 同時可以有很多團在等人
+- 新的人檢查每一團：加入後步行圈仍有交集的團才能加入
+- 能加入的團裡，選**此人走路最少**的那一團；一樣少時選等最久的團
+- 一團都加不進去 → 自己開一團新的等別人（方向不同的人不會被湊在一起）
+- 還在等的人改了設定再送出：仍合得來就留在原團、等待時間不重設；不合就離開、重新找團
 
 ### 多人配對（Multi-window Match）
 - 2–4 個瀏覽器視窗同時加入同一團（每個分頁各自登入）
 - 1 人加入 → `collecting`（Waiting for nearby riders）
-- 最後一次成功加入後閒置 5 秒：1 人 → 獨乘；2–3 人 → `runMatch`
+- 每一團各自計時。最後一次成功加入後閒置 5 秒：1 人 → 獨乘；2–3 人 → `runMatch`
 - 第 4 位相容乘客加入 → 立刻 `runMatch`
-- 已成交的團人數未滿 4 人時，後來加入的人會開新的一團
 
 ### User Agent × Arbiter 協商協定
 - 2–4 個 User Agent，加上 1 個 Arbiter：
@@ -104,7 +110,7 @@ PinDeal/
 │   │   ├── api.ts                    # API：register / login / logout / me / join / match / match/judge / reset（開發與正式共用）
 │   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
 │   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token、上次的設定；種子 4 個 demo 帳號
-│   │   ├── matchStore.ts             # 團存在 SQLite（每團一列，舊團保留）；加入、閒置成團、flushHold
+│   │   ├── matchStore.ts             # 團存在 SQLite（每團一列，舊團保留）；配對池、閒置成團、flushHold
 │   │   ├── riderView.ts              # 送給乘客前拿掉別人的私人資料（帳號、門口、車資、對話）
 │   │   └── theaterLlm.ts             # OpenRouter 潤飾 theater（失敗就用本地版）
 │   └── src/
@@ -159,14 +165,15 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 44 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 45 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
 ├── matchStore.test.ts                # 加入、成團、閒置計時
 ├── matchStore.full.test.ts           # 滿 4 人與重新加入
-├── matchStore.geometry.test.ts       # 步行圈交集與 walk_circles_miss
+├── matchStore.geometry.test.ts       # 步行圈交集；合不來就開新團
 ├── matchStore.groups.test.ts         # 很多團同時存在、各自找到自己的團
+├── matchStore.pool.test.ts           # 配對池：分方向、選走路最少的團、各團各自計時
 ├── riderView.test.ts                 # 拿掉別人的資料，地圖仍完全一樣
 ├── users.test.ts                     # 帳號、密碼、token、舊資料庫升級
 ├── api.test.ts                       # API 路由：註冊、登入、登出、配對需登入

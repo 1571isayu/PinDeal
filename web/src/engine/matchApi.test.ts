@@ -37,10 +37,6 @@ function joinBody() {
 }
 
 describe('joinErrorCopy', () => {
-  it('圈不合用指定英文', () => {
-    expect(joinErrorCopy('walk_circles_miss')).toBe('Your walk range does not meet this group.')
-  })
-
   it('登入過期用英文', () => {
     expect(joinErrorCopy('not_logged_in')).toBe('Your login expired. Log out and log in again.')
   })
@@ -76,22 +72,6 @@ describe('postMatchJoin', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    })
-  })
-
-  it('409 walk_circles_miss 回英文', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 409,
-        json: async () => ({ error: 'walk_circles_miss' }),
-      }),
-    )
-    const result = await postMatchJoin(joinBody())
-    expect(result).toEqual({
-      ok: false,
-      message: 'Your walk range does not meet this group.',
     })
   })
 

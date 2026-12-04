@@ -5,8 +5,7 @@ import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import { planShareRoute } from '../src/engine/shareRoute.ts'
 import type { Place, RiderDemand, RiderId } from '../src/types.ts'
-import { flushHold, joinMatch, JoinMatchError, readMatch, openMatchStore, type MatchStore } from './matchStore.ts'
-import { seedMatch } from './matchStore.testUtil.ts'
+import { flushHold, joinMatch, openMatchStore, type MatchStore, writeMatch, readMatchById } from './matchStore.ts'
 
 function pageFrom(
   demand: RiderDemand,
@@ -102,23 +101,19 @@ describe('join 幾何門', () => {
     expect(settled.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin'])
   })
 
-  it('任一端圈不合則 walk_circles_miss，團仍 collecting', async () => {
+  it('任一端圈不合時自己開一團新的，原團不變', async () => {
     const first = await joinMatch(store, corridorJoin('A'))
     const farDest: Place = { id: 'far-d', name: 'Far dest', address: '', lat: 25.0674, lng: 121.6147 }
     const farPickup: Place = { id: 'far-p', name: 'Far pickup', address: '', lat: 25.0478, lng: 121.517 }
-    const destMiss = joinAt('B', PLACES.hsinchuBeida, farDest, 8)
-    await expect(joinMatch(store, destMiss)).rejects.toBeInstanceOf(JoinMatchError)
-    await expect(joinMatch(store, destMiss)).rejects.toMatchObject({
-      status: 409,
-      error: 'walk_circles_miss',
-    })
-    expect(readMatch(store)).toEqual(first)
 
-    const originMiss = joinAt('B', farPickup, PLACES.nthuLibrary, 8)
-    await expect(joinMatch(store, originMiss)).rejects.toMatchObject({
-      error: 'walk_circles_miss',
-    })
-    expect(readMatch(store)).toEqual(first)
+    const destMiss = await joinMatch(store, joinAt('B', PLACES.hsinchuBeida, farDest, 8))
+    expect(destMiss.id).not.toBe(first.id)
+    expect(destMiss.joins.map((join) => join.username)).toEqual(['Lin'])
+    expect(readMatchById(store, first.id)).toEqual(first)
+
+    const originMiss = await joinMatch(store, joinAt('C', farPickup, PLACES.nthuLibrary, 8))
+    expect(originMiss.joins.map((join) => join.username)).toEqual(['Chiang'])
+    expect(readMatchById(store, first.id)).toEqual(first)
   })
 
   it('三圓 groupHasCommonIntersection 為 false 且 commonMeetPoint 有值時仍可 join', async () => {
@@ -142,13 +137,8 @@ describe('join 幾何門', () => {
     const t0 = Date.parse('2026-09-20T00:00:00.000Z')
     const first = await joinMatch(store, bodies[0]!, { nowMs: t0 })
     const second = bodies[1]!
-    seedMatch(store, ({
-        ...first,
-        joins: [bodies[0], second],
-        riders: [],
-        lastJoinAt: first.lastJoinAt,
-      }),
-    )
+    // 直接把第二人放進同一團（不走配對池），測第三人加入三圓的團。
+    writeMatch(store, { ...first, joins: [bodies[0]!, second], riders: [], lastJoinAt: first.lastJoinAt })
 
     const record = await joinMatch(store, bodies[2]!, { nowMs: t0 + 2000 })
     expect(record.status).toBe('collecting')

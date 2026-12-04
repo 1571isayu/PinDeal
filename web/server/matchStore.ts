@@ -24,27 +24,6 @@ export type JoinMatchOptions = {
   nowMs?: number
 }
 
-// 已成交的團不再收人：新的人開一團新的，所以沒有「團滿了」的錯誤。
-export type JoinMatchErrorCode = 'walk_circles_miss'
-
-export class JoinMatchError extends Error {
-  readonly status = 409 as const
-  readonly error: JoinMatchErrorCode
-
-  constructor(error: JoinMatchErrorCode) {
-    super(error)
-    this.name = 'JoinMatchError'
-    this.error = error
-  }
-}
-
-export function isJoinMatchError(value: unknown): value is JoinMatchError {
-  if (typeof value !== 'object' || value === null) return false
-  if (!('status' in value) || value.status !== 409) return false
-  if (!('error' in value)) return false
-  return value.error === 'walk_circles_miss'
-}
-
 // 每一團是 matches 表的一列。新的團開始時，舊的團保留（已成交的人還要看結果）。
 // match_members 記每團有哪些人，用來找「某人所在的團」。
 export type MatchStore = InstanceType<typeof Database>
@@ -82,9 +61,9 @@ export function emptyMatch(): MatchRecord {
   }
 }
 
-// 最新的一團。還沒有任何團時回傳空的 collecting 團。
+// 最近有變動的一團（評審頁看這一團）。還沒有任何團時回傳空的 collecting 團。
 export function readMatch(store: MatchStore): MatchRecord {
-  const row = store.prepare('SELECT id, record_json FROM matches ORDER BY id DESC LIMIT 1').get() as
+  const row = store.prepare('SELECT id, record_json FROM matches ORDER BY updated_at DESC, id DESC LIMIT 1').get() as
     | { id: number; record_json: string }
     | undefined
   return row ? rowToRecord(row) : emptyMatch()
@@ -168,59 +147,93 @@ export function resetMatch(store: MatchStore): void {
   store.exec('DELETE FROM match_members; DELETE FROM matches;')
 }
 
-// 正在收人的團等夠久了就成交。回傳最新的一團。
+// 正在收人的團（可能很多團）各自計時，等夠久了就成交。回傳最近有變動的一團。
 export async function flushHold(
   store: MatchStore,
   options: JoinMatchOptions = {},
 ): Promise<MatchRecord> {
-  const current = readMatch(store)
-  if (current.status !== 'collecting' || current.joins.length === 0) return current
-  if (!holdExpired(current.joins.length, current.lastJoinAt, nowOf(options))) return current
-  return settle(store, current, current.joins, options)
+  for (const group of collectingGroups(store)) {
+    if (group.joins.length === 0) continue
+    if (!holdExpired(group.joins.length, group.lastJoinAt, nowOf(options))) continue
+    await settle(store, group, group.joins, options)
+  }
+  return readMatch(store)
 }
 
-// 加入最新的團。最新的團已成交時，開一團新的；已成交的團保留在資料庫。
+// 所有還在收人的團，先開的在前。
+export function collectingGroups(store: MatchStore): MatchRecord[] {
+  const rows = store
+    .prepare("SELECT id, record_json FROM matches WHERE status = 'collecting' ORDER BY id")
+    .all() as { id: number; record_json: string }[]
+  return rows.map(rowToRecord)
+}
+
+// 配對池：新的人加入「步行圈都還有交集、而且他走路最少」的團。
+// 走路一樣少時，加入等最久（最早開）的團。沒有團能加入時，自己開一團新的等別人。
+// 已在某一團收人中的人重送設定：
+// - 團裡還有別人：仍合得來就留在原團（不重設等待時間），否則離開、重新找團
+// - 團裡只有自己：有別的團合得來就過去，否則留在原團（不重設等待時間）
 export async function joinMatch(
   store: MatchStore,
   body: MatchJoinBody,
   options: JoinMatchOptions = {},
 ): Promise<MatchRecord> {
   const incoming = asJoinBody(body)
-  const current = await flushHold(store, options)
+  await flushHold(store, options)
+  const nowIso = new Date(nowOf(options)).toISOString()
 
-  switch (current.status) {
-    case 'settled':
-    case 'solo':
-      return writeMatch(store, collectingRecord([incoming], new Date(nowOf(options)).toISOString()), nowOf(options))
-    case 'collecting':
-      return addToCollecting(store, current, incoming, options)
-    default: {
-      const _exhaustive: never = current.status
-      return _exhaustive
+  const own = collectingGroups(store).find((group) => hasMember(group, incoming.username))
+  if (own) {
+    const joins = own.joins.map((join) => (sameUser(join.username, incoming.username) ? incoming : join))
+    const stayInOwn = () => writeMatch(store, { ...collectingRecord(joins, own.lastJoinAt), id: own.id }, nowOf(options))
+    if (joins.length > 1) {
+      if (planShareRoute(joins.map(toShareInput)) != null) return stayInOwn()
+    } else {
+      // 團裡只有自己：有別的團合得來就過去；沒有就留在原團，等待時間不重設。
+      const others = collectingGroups(store).filter((group) => group.id !== own.id)
+      if (!pickGroup(others, incoming)) return stayInOwn()
     }
+    leaveGroup(store, own, incoming.username, options)
   }
+
+  const best = pickGroup(collectingGroups(store), incoming)
+  if (!best) return writeMatch(store, collectingRecord([incoming], nowIso), nowOf(options))
+  const joins = [...best.joins, incoming]
+  if (joins.length >= 4) return settle(store, best, joins, options)
+  return writeMatch(store, { ...collectingRecord(joins, nowIso), id: best.id }, nowOf(options))
 }
 
-function addToCollecting(
-  store: MatchStore,
-  current: MatchRecord,
-  incoming: MatchJoinBody,
-  options: JoinMatchOptions,
-): Promise<MatchRecord> {
-  const alreadyIn = current.joins.some((join) => join.username === incoming.username)
-  const kept = current.joins.filter((join) => join.username !== incoming.username)
-  const joins = [...kept, incoming]
-  if (!alreadyIn && joins.length > 1 && planShareRoute(joins.map(toShareInput)) == null) {
-    throw new JoinMatchError('walk_circles_miss')
+// 能加入的團裡，選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
+export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): MatchRecord | null {
+  let best: { group: MatchRecord; walkMin: number } | null = null
+  for (const group of groups) {
+    if (group.joins.length === 0 || group.joins.length >= 4) continue
+    const joins = [...group.joins, incoming]
+    const plan = planShareRoute(joins.map(toShareInput))
+    const walkMin = plan?.byRider[letterAt(joins.length - 1)]?.walkMin
+    if (walkMin == null) continue
+    if (!best || walkMin < best.walkMin) best = { group, walkMin }
   }
-  if (alreadyIn) {
-    return Promise.resolve(writeMatch(store, { ...collectingRecord(joins, current.lastJoinAt), id: current.id }, nowOf(options)))
+  return best?.group ?? null
+}
+
+// 離開收人中的團。團裡沒人了就刪掉這一團。
+function leaveGroup(store: MatchStore, group: MatchRecord, username: Username, options: JoinMatchOptions): void {
+  const joins = group.joins.filter((join) => !sameUser(join.username, username))
+  if (joins.length === 0) {
+    store.prepare('DELETE FROM match_members WHERE match_id = ?').run(Number(group.id))
+    store.prepare('DELETE FROM matches WHERE id = ?').run(Number(group.id))
+    return
   }
-  if (joins.length < 4) {
-    const record = { ...collectingRecord(joins, new Date(nowOf(options)).toISOString()), id: current.id }
-    return Promise.resolve(writeMatch(store, record, nowOf(options)))
-  }
-  return settle(store, current, joins, options)
+  writeMatch(store, { ...collectingRecord(joins, group.lastJoinAt), id: group.id }, nowOf(options))
+}
+
+function hasMember(group: MatchRecord, username: Username): boolean {
+  return memberNames(group).some((name) => sameUser(name, username))
+}
+
+function sameUser(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase()
 }
 
 function nowOf(options: JoinMatchOptions): number {

@@ -4,7 +4,7 @@ import { usernameForRider, runMatch } from '../src/engine/match.ts'
 import { isMatchReady } from '../src/engine/matchView.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
-import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter, openMatchStore, type MatchStore } from './matchStore.ts'
+import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter, openMatchStore, type MatchStore, readMatchFor } from './matchStore.ts'
 import { seedMatch } from './matchStore.testUtil.ts'
 
 const T0 = Date.parse('2026-09-20T00:00:00.000Z')
@@ -164,14 +164,12 @@ describe('matchStore', () => {
     expect(record.lastJoinAt).toBe(isoAt(T0))
   })
 
-  it('圈不合回 409 walk_circles_miss，團檔不變', async () => {
+  it('圈不合時自己開新團；原團不變，原團的時鐘不重設', async () => {
     const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
-    await expect(joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
-      status: 409,
-      error: 'walk_circles_miss',
-    })
-    expect(readMatch(store)).toEqual(first)
-    expect(readMatch(store).lastJoinAt).toBe(isoAt(T0))
+    const far = await joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })
+    expect(far.id).not.toBe(first.id)
+    expect(readMatchFor(store, 'Yu')).toEqual(first)
+    expect(readMatchFor(store, 'Yu')?.lastJoinAt).toBe(isoAt(T0))
   })
 
   it('已成交的同一帳號再 join 開新團，不報 match_full', async () => {
@@ -341,10 +339,8 @@ describe('matchStore', () => {
 
   it('圈不合不重設時鐘，t=5000 flush 仍只結 Yu', async () => {
     const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
-    await expect(joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })).rejects.toMatchObject({
-      error: 'walk_circles_miss',
-    })
-    expect(readMatch(store).lastJoinAt).toBe(first.lastJoinAt)
+    await joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })
+    expect(readMatchFor(store, 'Yu')?.lastJoinAt).toBe(first.lastJoinAt)
     const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)

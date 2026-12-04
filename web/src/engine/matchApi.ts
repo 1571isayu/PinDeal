@@ -2,7 +2,7 @@ import { authHeaders } from '../auth'
 import type { MatchRecord } from './match'
 import type { MatchJoinBody } from './routePage'
 
-export type JoinErrorCode = 'walk_circles_miss' | 'not_logged_in'
+export type JoinErrorCode = 'not_logged_in'
 
 export type JoinMatchResult =
   | { ok: true; record: MatchRecord }
@@ -12,8 +12,6 @@ export const MATCH_POLL_MS = 800
 
 export function joinErrorCopy(code: JoinErrorCode): string {
   switch (code) {
-    case 'walk_circles_miss':
-      return 'Your walk range does not meet this group.'
     case 'not_logged_in':
       return 'Your login expired. Log out and log in again.'
     default: {
@@ -24,7 +22,7 @@ export function joinErrorCopy(code: JoinErrorCode): string {
 }
 
 export function joinErrorMessage(error: unknown): string {
-  if (error === 'walk_circles_miss' || error === 'not_logged_in') {
+  if (error === 'not_logged_in') {
     return joinErrorCopy(error)
   }
   return 'Could not join this group.'

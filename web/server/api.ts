@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
-import { emptyMatch, flushHold, isJoinMatchError, joinMatch, openMatchStore, readMatchFor, resetMatch } from './matchStore.ts'
+import { emptyMatch, flushHold, joinMatch, openMatchStore, readMatchFor, resetMatch } from './matchStore.ts'
 import { riderView } from './riderView.ts'
 import {
   createSession,
@@ -139,11 +139,7 @@ export function createApi(options: ApiOptions): ApiHandler {
             })
           }
           sendJson(res, 200, riderView(record, user.username))
-        } catch (error) {
-          if (isJoinMatchError(error)) {
-            sendJson(res, 409, { error: error.error })
-            return
-          }
+        } catch {
           sendJson(res, 400, { error: 'bad_request' })
         }
       })()
