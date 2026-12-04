@@ -308,3 +308,46 @@ describe('createApi 多團與隱私', () => {
     expect(full.riders.every((rider) => rider.finalFare > 0)).toBe(true)
   })
 })
+
+describe('createApi 取消與改成自己搭', () => {
+  it('沒有登入不能取消或改成自己搭', async () => {
+    expect((await post('/api/match/leave', {})).status).toBe(401)
+    expect((await post('/api/match/solo', {})).status).toBe(401)
+  })
+
+  it('還在等時取消：自己不在任何團', async () => {
+    const token = await tokenFor('Yu')
+    await postAuth('/api/match/join', joinBody('A'), token)
+    expect((await postAuth('/api/match/leave', {}, token)).status).toBe(200)
+    const own = await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(((await own.json()) as MatchRecord).joins).toEqual([])
+  })
+
+  it('改成自己搭：回傳自己的獨乘結果', async () => {
+    const token = await tokenFor('Yu')
+    await postAuth('/api/match/join', joinBody('A'), token)
+    const res = await postAuth('/api/match/solo', {}, token)
+    expect(res.status).toBe(200)
+    const record = (await res.json()) as MatchRecord
+    expect(record.status).toBe('solo')
+    expect(record.riders.map((rider) => rider.username)).toEqual(['Yu'])
+  })
+
+  it('沒有加入任何團時改成自己搭：404', async () => {
+    const token = await tokenFor('Yu')
+    expect((await postAuth('/api/match/solo', {}, token)).status).toBe(404)
+  })
+
+  it('成團後有人取消：同團的人拿到重算後的結果', async () => {
+    const tokens: Record<string, string> = {}
+    for (const id of ['A', 'B', 'C', 'D'] as const) {
+      tokens[id] = await tokenFor(usernameForRider(id))
+      await postAuth('/api/match/join', joinBody(id), tokens[id]!)
+    }
+    await postAuth('/api/match/leave', {}, tokens.B!)
+    const own = await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${tokens.A}` } })
+    const record = (await own.json()) as MatchRecord
+    expect(record.status).toBe('settled')
+    expect(record.riders).toHaveLength(3)
+  })
+})

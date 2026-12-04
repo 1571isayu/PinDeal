@@ -6,7 +6,7 @@ import { Screen } from '../components/Shell'
 import { fetchDrivingRoute, straightRoute, type DrivingRoute } from '../directions'
 import { bookingMapView, sliceShareDrive } from '../engine/bookingMap'
 import { usernameForRider } from '../engine/match'
-import { fetchMatch } from '../engine/matchApi'
+import { fetchMatch, leaveMatch, MATCH_POLL_MS } from '../engine/matchApi'
 import { ownWalkCircles, payView } from '../engine/matchView'
 import { placesOf } from '../components/RequirePlaces'
 import { youAreNthRiderCopy } from '../labels'
@@ -37,7 +37,8 @@ function PaxBadge({ count }: { count: number }) {
 
 export function PayScreen() {
   const navigate = useNavigate()
-  const { match, absorbMatch, pay, paid, you } = useTrip()
+  const { match, absorbMatch, pay, paid, you, resetTrip } = useTrip()
+  const [leaving, setLeaving] = useState(false)
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const { origin, destination } = placesOf(you)
   const booking = useMemo(
@@ -50,18 +51,32 @@ export function PayScreen() {
   const view = match ? payView(match, username) : null
   const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
 
+  // 叫車前定時更新：同團有人取消時，伺服器會重算，這裡要拿到新的車資。
   useEffect(() => {
-    if (view) return
+    if (paid) return
     let cancelled = false
-    void fetchMatch()
-      .then((record) => {
-        if (!cancelled) absorbMatch(record)
-      })
-      .catch(() => undefined)
+    const pull = () => {
+      void fetchMatch()
+        .then((record) => {
+          if (!cancelled) absorbMatch(record)
+        })
+        .catch(() => undefined)
+    }
+    pull()
+    const timer = window.setInterval(pull, MATCH_POLL_MS)
     return () => {
       cancelled = true
+      window.clearInterval(timer)
     }
-  }, [absorbMatch, view])
+  }, [absorbMatch, paid])
+
+  async function onCancel() {
+    setLeaving(true)
+    await leaveMatch()
+    setLeaving(false)
+    resetTrip()
+    navigate('/ride/details')
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -126,6 +141,11 @@ export function PayScreen() {
           >
             {paid ? 'Track your taxi' : 'Call taxi now'}
           </button>
+          {paid ? null : (
+            <button type="button" className="ghost-btn" disabled={leaving} onClick={() => void onCancel()}>
+              Cancel ride
+            </button>
+          )}
         </div>
       </div>
     </Screen>

@@ -1,4 +1,5 @@
 import type { DemoUsername, RiderDemand, RiderId, StructuredDemand, Username } from '../types.ts'
+import type { HoldMode } from './hold.ts'
 import { parseDemand } from './parse.ts'
 import type { MatchJoinBody, RoutePageSnapshot } from './routePage.ts'
 import { planShareRoute, type ShareRoutePlan } from './shareRoute.ts'
@@ -58,6 +59,10 @@ export type MatchRecord = {
   riders: MatchRider[]
   sharePlan: ShareRoutePlan | null
   lastJoinAt: string | null
+  // 開始收人的時間。一般帳號的團從這裡起算最多等 HOLD_MAX_WAIT_MS。
+  openedAt: string | null
+  // 等待規則：見 hold.ts。
+  holdMode: HoldMode
 }
 
 export type MatchSeed = {
@@ -213,6 +218,8 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       riders: prepared.map((rider) => withTheater(toSolo(rider))),
       sharePlan: null,
       lastJoinAt: null,
+      openedAt: null,
+      holdMode: 'real',
     }
   }
 
@@ -226,6 +233,8 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       riders: prepared.map((rider) => withTheater(toSolo(rider))),
       sharePlan: null,
       lastJoinAt: null,
+      openedAt: null,
+      holdMode: 'real',
     }
   }
 
@@ -246,6 +255,8 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
       riders: recomputed.riders.map((rider) => withTheater(toSolo(rider))),
       sharePlan: null,
       lastJoinAt: null,
+      openedAt: null,
+      holdMode: 'real',
     }
   }
   return {
@@ -256,6 +267,51 @@ export function runMatch(seeds: MatchSeed[]): MatchRecord {
     riders: recomputed.riders.map((rider) => withTheater(rider)),
     sharePlan: recomputed.sharePlan,
     lastJoinAt: null,
+    openedAt: null,
+    holdMode: 'real',
+  }
+}
+
+// 有人在成團後、叫車前取消：把他拿掉，剩下的人重算。
+// 重算跟牆踢後一樣：新的走廊計畫、依獨乘價比例分新的總額、再檢查一次牆。
+// 剩不到 2 人共乘時，全團改成各自獨乘。
+export function removeRider(record: MatchRecord, username: Username): MatchRecord {
+  const isMe = (name: string) => name.toLowerCase() === username.toLowerCase()
+  const joins = record.joins.filter((join) => !isMe(join.username))
+  const others = record.riders.filter((rider) => !isMe(rider.username))
+  const allSolo = (): MatchRecord => ({
+    ...record,
+    status: 'solo',
+    adopted: 'solo',
+    joins,
+    riders: others.map((rider) => withTheater(toSolo(rider))),
+    sharePlan: null,
+  })
+  const sharing = others.filter((rider) => rider.outcome === 'share' && !rider.kicked)
+  if (sharing.length < 2) return allSolo()
+  const plan = sharePlanOf(sharing)
+  if (!plan) return allSolo()
+
+  const solos = sharing.map((rider) => rider.v1.soloFare)
+  const totalMeter = Math.round(SHARE_METER_RATIO * solos.reduce((acc, fare) => acc + fare, 0))
+  const fares = splitBySolo(solos, totalMeter)
+  const resplit = others.map((rider) => {
+    const index = sharing.indexOf(rider)
+    if (index === -1) return rider
+    return {
+      ...rider,
+      outcome: 'share' as const,
+      finalWalkMin: plan.byRider[rider.riderId]?.walkMin ?? rider.finalWalkMin,
+      finalFare: fares[index] ?? rider.finalFare,
+    }
+  })
+  const recomputed = silentRecompute(resplit, plan)
+  if (recomputed.riders.filter((rider) => !rider.kicked).length < 2) return allSolo()
+  return {
+    ...record,
+    joins,
+    riders: recomputed.riders.map((rider) => withTheater(rider)),
+    sharePlan: recomputed.sharePlan,
   }
 }
 

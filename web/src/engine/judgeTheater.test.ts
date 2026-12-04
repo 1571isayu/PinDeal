@@ -47,6 +47,8 @@ function collectingOf(...ids: Array<'A' | 'B' | 'C' | 'D'>): MatchRecord {
     riders: [],
     sharePlan: null,
     lastJoinAt: null,
+    openedAt: null,
+    holdMode: 'demo',
   }
 }
 

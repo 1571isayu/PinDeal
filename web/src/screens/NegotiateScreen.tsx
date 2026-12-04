@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { readSessionUsername } from '../auth'
 import { Screen } from '../components/Shell'
-import { holdWaitLine } from '../engine/hold'
+import { holdStateOf, holdWaitLine } from '../engine/hold'
 import { usernameForRider } from '../engine/match'
-import { fetchMatch, MATCH_POLL_MS } from '../engine/matchApi'
+import { fetchMatch, leaveMatch, MATCH_POLL_MS, rideSoloNow } from '../engine/matchApi'
 import { canSkipToPay, isMatchReady, ownTheater, THEATER_LINE_MS } from '../engine/matchView'
 import { useTrip } from '../TripContext'
 
@@ -12,7 +12,8 @@ const HOLD_TICK_MS = 500
 
 export function NegotiateScreen() {
   const navigate = useNavigate()
-  const { you, match, absorbMatch } = useTrip()
+  const { you, match, absorbMatch, resetTrip } = useTrip()
+  const [busy, setBusy] = useState(false)
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const ready = match != null && isMatchReady(match, username)
   const lines = match && ready ? ownTheater(match, username) : []
@@ -20,7 +21,7 @@ export function NegotiateScreen() {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const waitCopy =
     match != null && match.status === 'collecting'
-      ? holdWaitLine(match.joins.length, match.lastJoinAt, nowMs)
+      ? holdWaitLine(holdStateOf(match), nowMs)
       : ''
 
   useEffect(() => {
@@ -75,6 +76,25 @@ export function NegotiateScreen() {
     return () => window.clearTimeout(timer)
   }, [lines.length, navigate, ready, shown])
 
+  // 不等了：離開這一團，回到設定頁。
+  async function onCancel() {
+    setBusy(true)
+    await leaveMatch()
+    setBusy(false)
+    resetTrip()
+    navigate('/ride/details')
+  }
+
+  // 不等了：改成自己搭，直接到付款頁。
+  async function onSolo() {
+    setBusy(true)
+    const record = await rideSoloNow()
+    setBusy(false)
+    if (!record) return
+    absorbMatch(record)
+    navigate('/ride/pay')
+  }
+
   function onSkip() {
     if (!canSkipToPay(match, username)) return
     navigate('/ride/pay')
@@ -96,6 +116,14 @@ export function NegotiateScreen() {
             {waitCopy ? (
               <p aria-live="polite">{waitCopy}</p>
             ) : null}
+            <div className="wait-actions">
+              <button type="button" className="cta" disabled={busy} onClick={() => void onSolo()}>
+                Ride solo now
+              </button>
+              <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onCancel()}>
+                Cancel
+              </button>
+            </div>
           </>
         )}
         <button type="button" className="ghost-btn" disabled={!canSkipToPay(match, username)} onClick={onSkip}>

@@ -1,34 +1,81 @@
-export const HOLD_IDLE_MS = 5_000
+// 收人中的團什麼時候出發。
+// - real（一般帳號）：從開始收人起最多等 HOLD_MAX_WAIT_MS。後來有人加入也不延長，所以第一個人最多等這麼久。
+// - demo（全團都是 demo 帳號）：最後一人加入後閒置 HOLD_IDLE_MS。demo 要怎麼等之後再決定。
+// 兩種都一樣：湊滿 4 人立刻出發。
+export type HoldMode = 'demo' | 'real'
 
-export function holdExpired(
-  joinCount: number,
-  lastJoinAt: string | null,
-  nowMs: number,
-): boolean {
-  if (joinCount <= 0) return false
-  if (joinCount >= 4) return true
-  if (lastJoinAt == null) return false
-  return nowMs - Date.parse(lastJoinAt) >= HOLD_IDLE_MS
+export const HOLD_IDLE_MS = 5_000
+export const HOLD_MAX_WAIT_MS = 3 * 60_000
+
+export type HoldState = {
+  joinCount: number
+  lastJoinAt: string | null
+  openedAt: string | null
+  holdMode: HoldMode
 }
 
-export function holdRemainingMs(
-  joinCount: number,
-  lastJoinAt: string | null,
-  nowMs: number,
-): number {
-  if (joinCount <= 0 || joinCount >= 4 || lastJoinAt == null) return 0
-  return Math.max(0, HOLD_IDLE_MS - (nowMs - Date.parse(lastJoinAt)))
+// 從一團（MatchRecord）取出等待狀態。
+export function holdStateOf(record: {
+  joins: unknown[]
+  lastJoinAt: string | null
+  openedAt: string | null
+  holdMode: HoldMode
+}): HoldState {
+  return {
+    joinCount: record.joins.length,
+    lastJoinAt: record.lastJoinAt,
+    openedAt: record.openedAt,
+    holdMode: record.holdMode,
+  }
+}
+
+// 出發的時間（毫秒）。沒有人或時間不明時回 null。
+export function holdDeadlineMs(state: HoldState): number | null {
+  if (state.joinCount <= 0) return null
+  switch (state.holdMode) {
+    case 'demo':
+      return state.lastJoinAt == null ? null : Date.parse(state.lastJoinAt) + HOLD_IDLE_MS
+    case 'real':
+      return state.openedAt == null ? null : Date.parse(state.openedAt) + HOLD_MAX_WAIT_MS
+    default: {
+      const _exhaustive: never = state.holdMode
+      return _exhaustive
+    }
+  }
+}
+
+export function holdExpired(state: HoldState, nowMs: number): boolean {
+  if (state.joinCount <= 0) return false
+  if (state.joinCount >= 4) return true
+  const deadline = holdDeadlineMs(state)
+  return deadline != null && nowMs >= deadline
+}
+
+export function holdRemainingMs(state: HoldState, nowMs: number): number {
+  if (state.joinCount <= 0 || state.joinCount >= 4) return 0
+  const deadline = holdDeadlineMs(state)
+  return deadline == null ? 0 : Math.max(0, deadline - nowMs)
+}
+
+// 60 秒以上用 m:ss，以下用秒數。
+export function formatWait(remainingSec: number): string {
+  if (remainingSec < 60) return `${remainingSec}s`
+  const minutes = Math.floor(remainingSec / 60)
+  const seconds = String(remainingSec % 60).padStart(2, '0')
+  return `${minutes}:${seconds}`
 }
 
 export function holdWaitCopy(joinCount: number, remainingSec: number): string {
-  if (joinCount <= 1) return `Solo taxi in ${remainingSec}s if no one joins.`
-  return `Match starts in ${remainingSec}s if no one else joins.`
+  const wait = formatWait(remainingSec)
+  if (joinCount <= 1) return `Solo taxi in ${wait} if no one joins.`
+  return `Match starts in ${wait} if no one else joins.`
 }
 
-export function holdWaitLine(
-  joinCount: number,
-  lastJoinAt: string | null,
-  nowMs: number,
-): string {
-  return holdWaitCopy(joinCount, Math.ceil(holdRemainingMs(joinCount, lastJoinAt, nowMs) / 1000))
+export function holdWaitLine(state: HoldState, nowMs: number): string {
+  return holdWaitCopy(state.joinCount, Math.ceil(holdRemainingMs(state, nowMs) / 1000))
+}
+
+// 全團都是 demo 帳號才用 demo 的等法。混了一般帳號就用真實的等法。
+export function holdModeFor(usernames: string[], isDemo: (username: string) => boolean): HoldMode {
+  return usernames.length > 0 && usernames.every(isDemo) ? 'demo' : 'real'
 }

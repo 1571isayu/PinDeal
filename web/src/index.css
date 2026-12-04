@@ -385,6 +385,13 @@ button {
   text-align: left;
 }
 
+.wait-actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}
+
 .place-empty {
   color: var(--mist);
 }

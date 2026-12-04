@@ -95,23 +95,28 @@ function rider(username: Username, patch: Partial<MatchRider> = {}): MatchRider 
   }
 }
 
+// 兩團是不同的團，所以 id 不同（伺服器每團一個 id）。
 const collecting: MatchRecord = {
-  id: 'current',
+  id: '2',
   status: 'collecting',
   adopted: 'solo',
   joins: [],
   riders: [rider('Yu', { theater: [], outcome: 'solo', finalFare: 0 })],
   sharePlan: null,
   lastJoinAt: null,
+  openedAt: null,
+  holdMode: 'demo',
 }
 
 const settled: MatchRecord = {
-  id: 'current',
+  id: '1',
   status: 'settled',
   adopted: 'v1',
   joins: [],
   sharePlan: null,
   lastJoinAt: null,
+  openedAt: null,
+  holdMode: 'real',
   riders: [
     rider('Yu', {
       theater: ['I scored this shared plan against your walls only.', 'Your fare is NT$144.'],
@@ -206,6 +211,11 @@ describe('pay view', () => {
 describe('keepOwnMatch', () => {
   it('已成交後不吃新的 collecting', () => {
     expect(keepOwnMatch(settled, collecting, 'Yu')).toBe(settled)
+  })
+
+  it('同一團的更新一律收下（例如同團有人取消後重算）', () => {
+    const recomputed: MatchRecord = { ...settled, riders: settled.riders.slice(0, 1) }
+    expect(keepOwnMatch(settled, recomputed, 'Yu')).toBe(recomputed)
   })
 
   it('尚未成交則用新檔', () => {

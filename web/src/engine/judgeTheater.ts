@@ -1,6 +1,6 @@
 import { projectOntoSegment } from './corridor.ts'
 import { parseDemand } from './parse.ts'
-import { holdRemainingMs } from './hold.ts'
+import { formatWait, holdRemainingMs, holdStateOf } from './hold.ts'
 import { letterAt, majorityNeeded, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
 
@@ -60,10 +60,10 @@ function collectingThread(record: MatchRecord, nowMs: number): JudgeBlock[] {
   // 等待中的人依加入順序標 A–D，跟成交後的團內代號一致。
   const letters = record.joins.map((_, index) => letterAt(index))
   const room = letters.length === 0 ? '' : ` In the room: ${agentList(letters)}.`
-  const remaining = Math.ceil(holdRemainingMs(record.joins.length, record.lastJoinAt, nowMs) / 1000)
+  const remaining = Math.ceil(holdRemainingMs(holdStateOf(record), nowMs) / 1000)
   return [
     { kind: 'day', text: `Today · waiting · ${countCopy(letters.length)}${letterTail(letters)}` },
-    { kind: 'sys', text: `Waiting for nearby riders.${room} Hold ${remaining}s.` },
+    { kind: 'sys', text: `Waiting for nearby riders.${room} Hold ${formatWait(remaining)}.` },
   ]
 }
 

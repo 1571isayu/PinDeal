@@ -115,6 +115,8 @@ export function keepOwnMatch(
   incoming: MatchRecord,
   username: Username,
 ): MatchRecord {
+  // 同一團的更新（例如同團有人取消後重算）一律收下。伺服器只回傳自己所在的團。
+  if (current && current.id !== '' && incoming.id === current.id) return incoming
   if (current?.status === 'collecting' && current.joins.some((join) => join.username === username)) {
     switch (incoming.status) {
       case 'collecting':

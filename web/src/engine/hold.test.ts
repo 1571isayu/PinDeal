@@ -1,85 +1,139 @@
 import { describe, expect, it } from 'vitest'
-import { HOLD_IDLE_MS, holdExpired, holdRemainingMs, holdWaitCopy, holdWaitLine } from './hold'
+import {
+  HOLD_IDLE_MS,
+  HOLD_MAX_WAIT_MS,
+  formatWait,
+  holdExpired,
+  holdModeFor,
+  holdRemainingMs,
+  holdStateOf,
+  holdWaitCopy,
+  holdWaitLine,
+  type HoldState,
+} from './hold'
 
-const T0 = Date.parse('2026-09-20T00:00:00.000Z')
-const AT = '2026-09-20T00:00:00.000Z'
+const T0 = Date.parse('2026-12-04T00:00:00.000Z')
+const AT = '2026-12-04T00:00:00.000Z'
+const iso = (ms: number) => new Date(ms).toISOString()
 
-describe('HOLD_IDLE_MS', () => {
-  it('固定 5 秒', () => {
+function demo(joinCount: number, lastJoinAt: string | null = AT): HoldState {
+  return { joinCount, lastJoinAt, openedAt: AT, holdMode: 'demo' }
+}
+
+function real(joinCount: number, openedAt: string | null = AT, lastJoinAt: string | null = AT): HoldState {
+  return { joinCount, lastJoinAt, openedAt, holdMode: 'real' }
+}
+
+describe('等待時間常數', () => {
+  it('demo 閒置 5 秒；一般帳號最多等 3 分鐘', () => {
     expect(HOLD_IDLE_MS).toBe(5_000)
+    expect(HOLD_MAX_WAIT_MS).toBe(180_000)
   })
 })
 
-describe('holdExpired', () => {
-  it('joinCount 為 0 不到期', () => {
-    expect(holdExpired(0, AT, T0 + 20_000)).toBe(false)
+describe('holdModeFor', () => {
+  const isDemo = (name: string) => ['Yu', 'Lin'].includes(name)
+
+  it('全是 demo 帳號用 demo', () => {
+    expect(holdModeFor(['Yu', 'Lin'], isDemo)).toBe('demo')
   })
 
-  it('1 人在 4999ms 不到期', () => {
-    expect(holdExpired(1, AT, T0 + 4_999)).toBe(false)
+  it('混了一般帳號用 real', () => {
+    expect(holdModeFor(['Yu', 'mia_01'], isDemo)).toBe('real')
   })
 
-  it('1 人在 5000ms 到期', () => {
-    expect(holdExpired(1, AT, T0 + 5_000)).toBe(true)
+  it('沒有人時用 real', () => {
+    expect(holdModeFor([], isDemo)).toBe('real')
+  })
+})
+
+describe('holdExpired 共同規則', () => {
+  it('沒有人不到期', () => {
+    expect(holdExpired(demo(0), T0 + 600_000)).toBe(false)
+    expect(holdExpired(real(0), T0 + 600_000)).toBe(false)
   })
 
-  it('2／3 人同樣在 5000ms 到期', () => {
-    expect(holdExpired(2, AT, T0 + 5_000)).toBe(true)
-    expect(holdExpired(3, AT, T0 + 5_000)).toBe(true)
+  it('湊滿 4 人立刻出發', () => {
+    expect(holdExpired(demo(4, null), T0)).toBe(true)
+    expect(holdExpired(real(4, null, null), T0)).toBe(true)
+  })
+})
+
+describe('holdExpired demo：最後一人加入後閒置 5 秒', () => {
+  it('4999ms 不到期，5000ms 到期', () => {
+    expect(holdExpired(demo(1), T0 + 4_999)).toBe(false)
+    expect(holdExpired(demo(1), T0 + 5_000)).toBe(true)
   })
 
-  it('4 人立刻到期', () => {
-    expect(holdExpired(4, AT, T0)).toBe(true)
-    expect(holdExpired(4, null, T0)).toBe(true)
+  it('2、3 人一樣', () => {
+    expect(holdExpired(demo(2), T0 + 5_000)).toBe(true)
+    expect(holdExpired(demo(3), T0 + 5_000)).toBe(true)
   })
 
-  it('1．．3 人且 lastJoinAt 為 null 不到期', () => {
-    expect(holdExpired(1, null, T0 + 20_000)).toBe(false)
-    expect(holdExpired(3, null, T0 + 20_000)).toBe(false)
+  it('有人新加入（lastJoinAt 變晚）就重新計時', () => {
+    expect(holdExpired(demo(2, iso(T0 + 4_000)), T0 + 5_000)).toBe(false)
+  })
+
+  it('lastJoinAt 不明時不到期', () => {
+    expect(holdExpired(demo(1, null), T0 + 20_000)).toBe(false)
+  })
+})
+
+describe('holdExpired real：從開始收人起最多 3 分鐘', () => {
+  it('2:59.999 不到期，3:00 到期', () => {
+    expect(holdExpired(real(1), T0 + 179_999)).toBe(false)
+    expect(holdExpired(real(1), T0 + 180_000)).toBe(true)
+  })
+
+  it('後來有人加入也不延長：第一個人最多等 3 分鐘', () => {
+    const late = real(3, AT, iso(T0 + 170_000))
+    expect(holdExpired(late, T0 + 180_000)).toBe(true)
+  })
+
+  it('openedAt 不明時不到期', () => {
+    expect(holdExpired(real(2, null), T0 + 600_000)).toBe(false)
   })
 })
 
 describe('holdRemainingMs', () => {
-  it('joinCount 為 0 回 0', () => {
-    expect(holdRemainingMs(0, AT, T0)).toBe(0)
+  it('demo 剩下的毫秒數', () => {
+    expect(holdRemainingMs(demo(1), T0 + 4_999)).toBe(1)
   })
 
-  it('1 人在 4999ms 剩 1ms', () => {
-    expect(holdRemainingMs(1, AT, T0 + 4_999)).toBe(1)
+  it('real 剩下的毫秒數', () => {
+    expect(holdRemainingMs(real(2), T0 + 60_000)).toBe(120_000)
   })
 
-  it('到期後下限 0', () => {
-    expect(holdRemainingMs(1, AT, T0 + 5_000)).toBe(0)
-    expect(holdRemainingMs(2, AT, T0 + 20_000)).toBe(0)
-  })
-
-  it('4 人 remaining 為 0', () => {
-    expect(holdRemainingMs(4, AT, T0)).toBe(0)
-  })
-
-  it('null lastJoinAt 回 0', () => {
-    expect(holdRemainingMs(2, null, T0)).toBe(0)
+  it('沒有人、滿 4 人、已過時間都是 0', () => {
+    expect(holdRemainingMs(real(0), T0)).toBe(0)
+    expect(holdRemainingMs(real(4), T0)).toBe(0)
+    expect(holdRemainingMs(real(1), T0 + 999_999)).toBe(0)
   })
 })
 
-describe('holdWaitCopy', () => {
-  it('1 人用獨乘句', () => {
-    expect(holdWaitCopy(1, 5)).toBe('Solo taxi in 5s if no one joins.')
-    expect(holdWaitCopy(0, 8)).toBe('Solo taxi in 8s if no one joins.')
-  })
-
-  it('2 人以上用配對句', () => {
-    expect(holdWaitCopy(2, 12)).toBe('Match starts in 12s if no one else joins.')
-    expect(holdWaitCopy(3, 1)).toBe('Match starts in 1s if no one else joins.')
+describe('holdStateOf', () => {
+  it('從一團取出等待狀態', () => {
+    const record = { joins: [1, 2], lastJoinAt: AT, openedAt: AT, holdMode: 'real' as const }
+    expect(holdStateOf(record)).toEqual(real(2))
   })
 })
 
-describe('holdWaitLine', () => {
-  it('1 人用 ceil 秒數寫獨乘句', () => {
-    expect(holdWaitLine(1, AT, T0 + 1)).toBe('Solo taxi in 5s if no one joins.')
+describe('倒數文案', () => {
+  it('60 秒以下寫秒數，60 秒以上寫 m:ss', () => {
+    expect(formatWait(0)).toBe('0s')
+    expect(formatWait(59)).toBe('59s')
+    expect(formatWait(60)).toBe('1:00')
+    expect(formatWait(161)).toBe('2:41')
+    expect(formatWait(180)).toBe('3:00')
   })
 
-  it('2 人用 ceil 秒數寫配對句', () => {
-    expect(holdWaitLine(2, AT, T0 + 3_000)).toBe('Match starts in 2s if no one else joins.')
+  it('1 人寫獨乘句，2 人以上寫配對句', () => {
+    expect(holdWaitCopy(1, 4)).toBe('Solo taxi in 4s if no one joins.')
+    expect(holdWaitCopy(2, 161)).toBe('Match starts in 2:41 if no one else joins.')
+  })
+
+  it('剩餘時間無條件進位到秒', () => {
+    expect(holdWaitLine(demo(1), T0 + 1)).toBe('Solo taxi in 5s if no one joins.')
+    expect(holdWaitLine(real(2), T0 + 1)).toBe('Match starts in 3:00 if no one else joins.')
   })
 })

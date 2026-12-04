@@ -50,7 +50,12 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 ### 多人配對（Multi-window Match）
 - 2–4 個瀏覽器視窗同時加入同一團（每個分頁各自登入）
 - 1 人加入 → `collecting`（Waiting for nearby riders）
-- 每一團各自計時。最後一次成功加入後閒置 5 秒：1 人 → 獨乘；2–3 人 → `runMatch`
+- 不用湊滿 4 人：2–3 人等完時間就成團；1 人等完沒人來就獨乘
+- 每一團各自計時：
+  - 一般帳號的團：**從開始收人起最多等 3 分鐘**，後來有人加入也不延長
+  - 全是 demo 帳號的團：最後一人加入後閒置 5 秒（demo 的等法之後再決定）
+- 等待畫面顯示倒數（例如 `2:41`），可以按 **Ride solo now**（馬上自己搭）或 **Cancel**（離開這一團）
+- 成團後、叫車前可以按 **Cancel ride**：此人離開，剩下的人自動重算路線與車資；剩不到 2 人就全部改成獨乘。同團其他人的付款頁會自動更新
 - 第 4 位相容乘客加入 → 立刻 `runMatch`
 
 ### User Agent × Arbiter 協商協定
@@ -107,7 +112,7 @@ PinDeal/
 │   ├── .env.example                  # OPENROUTER_API_KEY、VITE_GOOGLE_MAPS_API_KEY
 │   ├── server/
 │   │   ├── index.ts                  # 正式模式 server：API + 打包後的前端 + 評審頁（npm start）
-│   │   ├── api.ts                    # API：register / login / logout / me / join / match / match/judge / reset（開發與正式共用）
+│   │   ├── api.ts                    # API：register / login / logout / me / join / leave / solo / match / match/judge / reset
 │   │   ├── theaterPage.ts            # 評審頁 HTML 位置；正式版改載入 judge.js
 │   │   ├── users.ts                  # SQLite 帳號、密碼雜湊（scrypt）、登入 token、上次的設定；種子 4 個 demo 帳號
 │   │   ├── matchStore.ts             # 團存在 SQLite（每團一列，舊團保留）；配對池、閒置成團、flushHold
@@ -129,11 +134,11 @@ PinDeal/
 │       ├── labels.ts                 # 乘客畫面英文文案
 │       ├── judgeMain.ts              # 評審劇場頁入口（輪詢團檔）
 │       ├── engine/
-│       │   ├── match.ts              # 成交引擎 runMatch：v1 / pitch / v2（守牆）/ 多數決
+│       │   ├── match.ts              # 成交引擎 runMatch：v1 / pitch / v2（守牆）/ 多數決；removeRider（有人取消後重算）
 │       │   ├── shareRoute.ts         # 共乘路線規劃（走廊 + 各人扣點）
 │       │   ├── corridor.ts           # 步行圈交集、點投影到走廊
 │       │   ├── taxiTariff.ts         # 新竹計程車跳表
-│       │   ├── hold.ts               # 閒置 5 秒成團計時
+│       │   ├── hold.ts               # 等待規則：一般帳號最多 3 分鐘、demo 閒置 5 秒；倒數文案
 │       │   ├── parse.ts              # 本地需求解析（優先順序、特殊需求）
 │       │   ├── prompts.ts            # Agent / Arbiter prompt
 │       │   ├── theater.ts            # 由 pitch 與分數產生英文 theater
@@ -165,7 +170,7 @@ PinDeal/
 └── docs/superpowers/plans/           # 開發計畫（multi-window match、跳表、分帳）
 ```
 
-測試與原始碼放在同一層，依功能拆成 45 個檔案（`*.test.ts`），例如：
+測試與原始碼放在同一層，依功能拆成 47 個檔案（`*.test.ts`），例如：
 
 ```
 web/server/
@@ -174,6 +179,7 @@ web/server/
 ├── matchStore.geometry.test.ts       # 步行圈交集；合不來就開新團
 ├── matchStore.groups.test.ts         # 很多團同時存在、各自找到自己的團
 ├── matchStore.pool.test.ts           # 配對池：分方向、選走路最少的團、各團各自計時
+├── matchStore.leave.test.ts          # 等待規則、取消、改成自己搭
 ├── riderView.test.ts                 # 拿掉別人的資料，地圖仍完全一樣
 ├── users.test.ts                     # 帳號、密碼、token、舊資料庫升級
 ├── api.test.ts                       # API 路由：註冊、登入、登出、配對需登入
@@ -181,6 +187,7 @@ web/server/
 web/src/engine/
 ├── match.test.ts                     # 成交流程與牆踢
 ├── match.adopt.test.ts               # v1 / v2 多數決
+├── match.removeRider.test.ts         # 有人取消後，剩下的人重算
 ├── match.v2Walls.test.ts             # v1 與 v2 都不讓任何人撞牆
 ├── match.splitByWeight.test.ts       # v2 差額依比例分回
 ├── match.noRequest.test.ts           # 沒有要求的乘客不提出 pitch

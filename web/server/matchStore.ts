@@ -1,13 +1,15 @@
 import Database from 'better-sqlite3'
 import {
+  isDemoUsername,
   normalizeUsername,
+  removeRider,
   runMatch,
   letterAt,
   type MatchRecord,
   type MatchSeed,
   type Username,
 } from '../src/engine/match.ts'
-import { holdExpired } from '../src/engine/hold.ts'
+import { holdExpired, holdModeFor, holdStateOf, type HoldMode } from '../src/engine/hold.ts'
 import { AGENT_SYSTEM_PROMPT, agentUserPromptAdopted } from '../src/engine/prompts.ts'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
 import { planShareRoute } from '../src/engine/shareRoute.ts'
@@ -58,6 +60,8 @@ export function emptyMatch(): MatchRecord {
     riders: [],
     sharePlan: null,
     lastJoinAt: null,
+    openedAt: null,
+    holdMode: 'real',
   }
 }
 
@@ -131,6 +135,9 @@ function migrateMatch(raw: MatchRecord): MatchRecord {
       riders: [],
       sharePlan: null,
       lastJoinAt,
+      // 第 7 步以前的團沒有這兩個欄位。
+      openedAt: raw.openedAt ?? lastJoinAt,
+      holdMode: raw.holdMode ?? holdModeOf(lifted),
     }
   }
   return {
@@ -139,6 +146,8 @@ function migrateMatch(raw: MatchRecord): MatchRecord {
     riders,
     sharePlan: raw.sharePlan ?? null,
     lastJoinAt: raw.lastJoinAt ?? null,
+    openedAt: raw.openedAt ?? null,
+    holdMode: raw.holdMode ?? 'real',
   }
 }
 
@@ -154,7 +163,7 @@ export async function flushHold(
 ): Promise<MatchRecord> {
   for (const group of collectingGroups(store)) {
     if (group.joins.length === 0) continue
-    if (!holdExpired(group.joins.length, group.lastJoinAt, nowOf(options))) continue
+    if (!holdExpired(holdStateOf(group), nowOf(options))) continue
     await settle(store, group, group.joins, options)
   }
   return readMatch(store)
@@ -185,7 +194,8 @@ export async function joinMatch(
   const own = collectingGroups(store).find((group) => hasMember(group, incoming.username))
   if (own) {
     const joins = own.joins.map((join) => (sameUser(join.username, incoming.username) ? incoming : join))
-    const stayInOwn = () => writeMatch(store, { ...collectingRecord(joins, own.lastJoinAt), id: own.id }, nowOf(options))
+    const stayInOwn = () =>
+      writeMatch(store, { ...collectingRecord(joins, own.lastJoinAt, own.openedAt), id: own.id }, nowOf(options))
     if (joins.length > 1) {
       if (planShareRoute(joins.map(toShareInput)) != null) return stayInOwn()
     } else {
@@ -197,10 +207,10 @@ export async function joinMatch(
   }
 
   const best = pickGroup(collectingGroups(store), incoming)
-  if (!best) return writeMatch(store, collectingRecord([incoming], nowIso), nowOf(options))
+  if (!best) return writeMatch(store, collectingRecord([incoming], nowIso, nowIso), nowOf(options))
   const joins = [...best.joins, incoming]
   if (joins.length >= 4) return settle(store, best, joins, options)
-  return writeMatch(store, { ...collectingRecord(joins, nowIso), id: best.id }, nowOf(options))
+  return writeMatch(store, { ...collectingRecord(joins, nowIso, best.openedAt), id: best.id }, nowOf(options))
 }
 
 // 能加入的團裡，選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
@@ -221,11 +231,61 @@ export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): Match
 function leaveGroup(store: MatchStore, group: MatchRecord, username: Username, options: JoinMatchOptions): void {
   const joins = group.joins.filter((join) => !sameUser(join.username, username))
   if (joins.length === 0) {
-    store.prepare('DELETE FROM match_members WHERE match_id = ?').run(Number(group.id))
-    store.prepare('DELETE FROM matches WHERE id = ?').run(Number(group.id))
+    deleteGroup(store, group.id)
     return
   }
-  writeMatch(store, { ...collectingRecord(joins, group.lastJoinAt), id: group.id }, nowOf(options))
+  writeMatch(store, { ...collectingRecord(joins, group.lastJoinAt, group.openedAt), id: group.id }, nowOf(options))
+}
+
+function deleteGroup(store: MatchStore, id: string): void {
+  store.prepare('DELETE FROM match_members WHERE match_id = ?').run(Number(id))
+  store.prepare('DELETE FROM matches WHERE id = ?').run(Number(id))
+}
+
+// 乘客取消：
+// - 還在收人：離開這一團（團裡沒人就刪掉）
+// - 已成團、還沒叫車：拿掉此人，剩下的人重算（removeRider）
+// 回傳此人原本所在的團（取消後的樣子），沒有團時回 null。
+export async function leaveMatch(
+  store: MatchStore,
+  username: Username,
+  options: JoinMatchOptions = {},
+): Promise<MatchRecord | null> {
+  await flushHold(store, options)
+  const record = readMatchFor(store, username)
+  if (!record) return null
+  switch (record.status) {
+    case 'collecting':
+      leaveGroup(store, record, username, options)
+      return readMatchById(store, record.id)
+    case 'settled':
+    case 'solo': {
+      const next = removeRider(record, username)
+      if (next.riders.length === 0) {
+        deleteGroup(store, record.id)
+        return null
+      }
+      return writeMatch(store, next, nowOf(options))
+    }
+    default: {
+      const _exhaustive: never = record.status
+      return _exhaustive
+    }
+  }
+}
+
+// 不等了，改成自己搭：先離開原本的團，再用同一份設定開一團只有自己的獨乘。
+export async function rideSolo(
+  store: MatchStore,
+  username: Username,
+  options: JoinMatchOptions = {},
+): Promise<MatchRecord | null> {
+  await flushHold(store, options)
+  const record = readMatchFor(store, username)
+  const join = record?.joins.find((item) => sameUser(item.username, username))
+  if (!join) return null
+  await leaveMatch(store, username, options)
+  return writeMatch(store, { ...runMatch([toSeed(join)]), id: '' }, nowOf(options))
 }
 
 function hasMember(group: MatchRecord, username: Username): boolean {
@@ -281,7 +341,8 @@ async function applyTheaterRewrite(
   }
 }
 
-function collectingRecord(joins: MatchJoinBody[], lastJoinAt: string | null): MatchRecord {
+// 收人中的團。等待規則依團員決定：全是 demo 帳號用 demo 的等法。
+function collectingRecord(joins: MatchJoinBody[], lastJoinAt: string | null, openedAt: string | null): MatchRecord {
   return {
     id: '',
     status: 'collecting',
@@ -290,8 +351,18 @@ function collectingRecord(joins: MatchJoinBody[], lastJoinAt: string | null): Ma
     riders: [],
     sharePlan: null,
     lastJoinAt,
+    openedAt,
+    holdMode: holdModeOf(joins),
   }
 }
+
+function holdModeOf(joins: MatchJoinBody[]): HoldMode {
+  return holdModeFor(
+    joins.map((join) => join.username),
+    (username) => isDemoUsername(normalizeUsername(username)),
+  )
+}
+
 
 function memberNames(record: MatchRecord): Username[] {
   switch (record.status) {

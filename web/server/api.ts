@@ -2,7 +2,16 @@ import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
-import { emptyMatch, flushHold, joinMatch, openMatchStore, readMatchFor, resetMatch } from './matchStore.ts'
+import {
+  emptyMatch,
+  flushHold,
+  joinMatch,
+  leaveMatch,
+  openMatchStore,
+  readMatchFor,
+  resetMatch,
+  rideSolo,
+} from './matchStore.ts'
 import { riderView } from './riderView.ts'
 import {
   createSession,
@@ -103,6 +112,38 @@ export function createApi(options: ApiOptions): ApiHandler {
       void flushHold(matches, { apiKey })
         .then((record) => sendJson(res, 200, record))
         .catch(() => sendJson(res, 500, { error: 'match_settle_failed' }))
+      return true
+    }
+
+    // 乘客取消：還在等就離開；已成團就拿掉自己，剩下的人重算。
+    if (url === '/api/match/leave' && req.method === 'POST') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      void leaveMatch(matches, user.username, { apiKey })
+        .then(() => sendJson(res, 200, { ok: true }))
+        .catch(() => sendJson(res, 500, { error: 'leave_failed' }))
+      return true
+    }
+
+    // 不等了，改成自己搭。回傳此人的獨乘結果。
+    if (url === '/api/match/solo' && req.method === 'POST') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      void rideSolo(matches, user.username, { apiKey })
+        .then((record) => {
+          if (!record) {
+            sendJson(res, 404, { error: 'no_match' })
+            return
+          }
+          sendJson(res, 200, riderView(record, user.username))
+        })
+        .catch(() => sendJson(res, 500, { error: 'solo_failed' }))
       return true
     }
 

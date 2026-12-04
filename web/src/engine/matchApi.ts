@@ -61,6 +61,27 @@ export async function fetchMatch(): Promise<MatchRecord> {
   return (await response.json()) as MatchRecord
 }
 
+// 取消：還在等就離開；已成團就拿掉自己，剩下的人由伺服器重算。
+export async function leaveMatch(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/match/leave', { method: 'POST', headers: authHeaders() })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+// 不等了，改成自己搭。成功時回傳自己的獨乘結果。
+export async function rideSoloNow(): Promise<MatchRecord | null> {
+  try {
+    const response = await fetch('/api/match/solo', { method: 'POST', headers: authHeaders() })
+    if (!response.ok) return null
+    return (await response.json()) as MatchRecord
+  } catch {
+    return null
+  }
+}
+
 // 評審頁：最新一團的完整資料。
 export async function fetchJudgeMatch(): Promise<MatchRecord> {
   const response = await fetch('/api/match/judge')

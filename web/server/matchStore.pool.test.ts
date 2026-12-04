@@ -119,11 +119,12 @@ describe('joinMatch 配對池', () => {
   it('每一團各自計時：先到期的團先成交，另一團繼續等', async () => {
     await joinMatch(store, rider('hc1', HSINCHU_P, HSINCHU_D), { nowMs: T0 })
     await joinMatch(store, rider('hc2', HSINCHU_P, HSINCHU_D), { nowMs: T0 + 500 })
-    await joinMatch(store, rider('tp1', TAIPEI_P, TAIPEI_D), { nowMs: T0 + 3000 })
-    await flushHold(store, { nowMs: T0 + 5600 })
+    await joinMatch(store, rider('tp1', TAIPEI_P, TAIPEI_D), { nowMs: T0 + 60_000 })
+    // 一般帳號從開團起最多等 3 分鐘。新竹團 T0 開團，台北團 T0+1 分鐘開團。
+    await flushHold(store, { nowMs: T0 + 180_000 })
     expect(readMatchFor(store, 'hc1')?.status).toBe('settled')
     expect(readMatchFor(store, 'tp1')?.status).toBe('collecting')
-    await flushHold(store, { nowMs: T0 + 8100 })
+    await flushHold(store, { nowMs: T0 + 240_000 })
     expect(readMatchFor(store, 'tp1')?.status).toBe('solo')
   })
 
