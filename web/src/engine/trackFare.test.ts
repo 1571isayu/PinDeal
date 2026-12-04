@@ -11,8 +11,8 @@ const settled = {
   status: 'settled',
   adopted: 'v1',
   riders: [
-    { username: 'Yu', outcome: 'share', finalFare: 144 },
-    { username: 'Lin', outcome: 'share', finalFare: 260 },
+    { username: 'Yu', outcome: 'share', finalFare: 144, routePage: { accessible: false } },
+    { username: 'Lin', outcome: 'share', finalFare: 260, routePage: { accessible: false } },
   ],
   lastJoinAt: null,
 } as MatchRecord
@@ -21,7 +21,7 @@ const collecting = {
   id: 'current',
   status: 'collecting',
   adopted: 'solo',
-  riders: [{ username: 'Yu', outcome: 'solo', finalFare: 0 }],
+  riders: [{ username: 'Yu', outcome: 'solo', finalFare: 0, routePage: { accessible: false } }],
   lastJoinAt: null,
 } as MatchRecord
 

@@ -9,7 +9,7 @@ import type { LatLng, Place, RiderId } from '../src/types.ts'
 // 送給乘客的團：自己的資料完整，其他人的私人資料拿掉。
 // 其他人只留下畫地圖需要的東西：團內代號、結果（共乘或獨乘）、走廊上的上下車點。
 // 拿掉：帳號名稱、門口位置（等於住址）、需求與備註、車資、分數、pitch、代理人對話。
-// 整趟共乘的總車資也拿掉：總額減掉自己的車資就是別人付的錢。
+// 整趟共乘的總車資也拿掉（總額減掉自己的車資就是別人付的錢）；車種、距離、時間保留。
 export function riderView(record: MatchRecord, username: string): MatchRecord {
   const me = normalizeUsername(username)
   return {
@@ -20,7 +20,7 @@ export function riderView(record: MatchRecord, username: string): MatchRecord {
     riders: record.riders.map((rider) =>
       sameUser(rider.username, me) ? rider : hiddenRider(rider, record.sharePlan),
     ),
-    trip: null,
+    trip: record.trip ? { ...record.trip, meter: 0 } : null,
   }
 }
 

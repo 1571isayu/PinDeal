@@ -75,7 +75,7 @@ function settledThread(record: MatchRecord): JudgeBlock[] {
   const soloSum = record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
   const meter = record.trip?.meter ?? soloSum
   const tripCopy = record.trip
-    ? `${record.trip.distanceKm.toFixed(1)} km, ${Math.round(record.trip.durationMin)} min`
+    ? `${record.trip.vehicle === 'accessible' ? 'accessible taxi' : 'taxi'}, ${record.trip.distanceKm.toFixed(1)} km, ${Math.round(record.trip.durationMin)} min`
     : 'no shared trip'
   const kicked = record.riders.filter((rider) => rider.kicked)
   return [

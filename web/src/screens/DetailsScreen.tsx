@@ -187,6 +187,9 @@ export function DetailsScreen() {
                 value={you.luggageCount}
                 onChange={(event) => patch({ luggageCount: Number(event.target.value) })}
               />
+              <small className="route-pref-note">
+                One shared taxi holds 2 bags in total, or 1 with a wheelchair.
+              </small>
             </label>
 
             <div className="route-checks">

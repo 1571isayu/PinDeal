@@ -1895,6 +1895,11 @@ button {
   object-fit: contain;
 }
 
+.route-pref-note {
+  color: #6b7280;
+  font-size: 11px;
+}
+
 .route-pref-extra {
   grid-template-columns: 16px max-content auto minmax(0, 1fr);
   align-items: baseline;

@@ -5,6 +5,7 @@ import type { MatchJoinBody, RoutePageSnapshot } from './routePage.ts'
 import { planShareRoute, type ShareRoutePlan } from './shareRoute.ts'
 import { sharedTrip } from './sharedTrip.ts'
 import { soloMeter } from './taxiTariff.ts'
+import { fitVehicle, vehicleFor, type VehicleId, type VehicleNeed } from './vehicle.ts'
 import { buildTheater } from './theater.ts'
 
 export type { Username }
@@ -68,11 +69,17 @@ export type MatchRecord = {
   trip: TripSummary | null
 }
 
+export function needOf(rider: { routePage: RoutePageSnapshot }): VehicleNeed {
+  return { accessible: rider.routePage.accessible, bags: rider.routePage.bags }
+}
+
 export type TripSummary = {
   distanceKm: number
   durationMin: number
   meter: number
   tariffId: string
+  // 叫哪一種車（依全團需求）。
+  vehicle: VehicleId
 }
 
 export type MatchSeed = {
@@ -256,7 +263,7 @@ export function runMatch(seeds: MatchSeed[], atMs: number = Date.now()): MatchRe
     scored.map((rider) => rider.scoreV2),
   )
   const opened = scored.map((rider) => applyAdopted(rider, adopted))
-  const negotiated = silentRecompute(opened, plan, atMs, summaryOf(sharedTrip(fitted.v1, plan, atMs)))
+  const negotiated = silentRecompute(opened, plan, atMs, summaryOf(sharedTrip(fitted.v1, plan, atMs), fitted.v1))
   // 依原本的加入順序放回 v1 就撞牆、沒參加協商的人。
   const recomputed = {
     ...negotiated,
@@ -351,11 +358,17 @@ function resplitShare(
       finalFare: fares[index] ?? rider.finalFare,
     }
   })
-  return { riders, trip: summaryOf(trip) }
+  return { riders, trip: summaryOf(trip, sharing) }
 }
 
-function summaryOf(trip: ReturnType<typeof sharedTrip>): TripSummary {
-  return { distanceKm: trip.distanceKm, durationMin: trip.durationMin, meter: trip.meter, tariffId: trip.tariffId }
+function summaryOf(trip: ReturnType<typeof sharedTrip>, riders: MatchRider[]): TripSummary {
+  return {
+    distanceKm: trip.distanceKm,
+    durationMin: trip.durationMin,
+    meter: trip.meter,
+    tariffId: trip.tariffId,
+    vehicle: vehicleFor(riders.map(needOf))?.id ?? 'standard',
+  }
 }
 
 function unitRatio(numer: number, denom: number): number {
@@ -446,15 +459,17 @@ function toJoin(rider: MatchRider): MatchJoinBody {
   }
 }
 
-// 協商前先排除 v1 就撞牆的人（例如共乘路線讓他坐太久）。
-// 被排除的人改自己搭；剩下的人重新規劃路線與 v1，直到沒有人撞牆。
-// 剩不到 2 人時回 null。
+// 協商前先排除放不進車或 v1 就撞牆的人：
+// 1. 車子：照加入順序先到先上車，輪椅位、座位、行李放不下的人改自己搭（vehicle.ts）
+// 2. 牆：v1 就撞牆的人（例如共乘路線讓他坐太久）改自己搭
+// 剩下的人重新規劃路線與 v1，直到沒有人撞牆。剩不到 2 人時回 null。
 function fitV1(
   prepared: MatchRider[],
   atMs: number,
 ): { plan: ShareRoutePlan; v1: MatchRider[]; dropped: MatchRider[] } | null {
-  let active = prepared
-  const dropped: MatchRider[] = []
+  const fit = fitVehicle(prepared, needOf)
+  let active = fit.kept
+  const dropped: MatchRider[] = fit.dropped.map((rider) => ({ ...toSolo(rider), kicked: true }))
   for (let pass = 0; pass < prepared.length; pass += 1) {
     if (active.length < 2) return null
     const plan = sharePlanOf(active)
@@ -474,6 +489,7 @@ function fitV1(
 // v1：一台車跑一趟的跳表，照獨乘價比例分。乘車時間照共乘路線上此人上車到下車的時間。
 function assignV1(riders: MatchRider[], plan: ShareRoutePlan, atMs: number): MatchRider[] {
   const trip = sharedTrip(riders, plan, atMs)
+  const vehicle = vehicleFor(riders.map(needOf))
   const solos = riders.map((rider) => rider.v1.soloFare)
   const fares = splitBySolo(solos, trip.meter)
   return riders.map((rider, index) => {
@@ -489,8 +505,9 @@ function assignV1(riders: MatchRider[], plan: ShareRoutePlan, atMs: number): Mat
         walkMin,
         rideMin,
         fare: fares[index] ?? rider.v1.soloFare,
-        accessible: true,
-        luggageOk: true,
+        // 車子依全團需求選（fitV1 已確定放得下）。
+        accessible: (vehicle?.wheelchairs ?? 0) > 0,
+        luggageOk: vehicle != null,
       },
       pitch: pitchFromDemand(rider.demand),
     }

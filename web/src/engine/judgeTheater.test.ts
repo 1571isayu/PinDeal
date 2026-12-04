@@ -154,7 +154,7 @@ describe('judgeThread settled', () => {
     const record = runMatch([seedFrom('A'), seedFrom('B')])
     const v1 = judgeThread(record).find((block) => block.kind === 'mind' && block.title.includes('v1'))
     const text = v1 && v1.kind === 'mind' ? v1.lines.join(' ') : ''
-    expect(text).toMatch(/One shared ride: [\d.]+ km, \d+ min/)
+    expect(text).toMatch(/One shared ride: taxi, [\d.]+ km, \d+ min/)
     for (const rider of record.riders) {
       expect(text).toContain(`NT$${rider.v1.soloFare}`)
     }

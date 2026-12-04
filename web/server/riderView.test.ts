@@ -66,7 +66,9 @@ describe('riderView 拿掉別人的資料', () => {
 
   it('整趟共乘的總車資拿掉（不能用總額反推別人的車資）', () => {
     expect(settled.trip?.meter).toBeGreaterThan(0)
-    expect(riderView(settled, 'Yu').trip).toBeNull()
+    const trip = riderView(settled, 'Yu').trip
+    expect(trip?.meter).toBe(0)
+    expect(trip?.vehicle).toBe(settled.trip?.vehicle)
   })
 
   it('需求、備註、行李都拿掉', () => {

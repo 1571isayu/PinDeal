@@ -1,6 +1,7 @@
 import type { Place } from '../types'
 import { riderCircles, type Circle } from './corridor'
 import type { MatchRecord, MatchRider, Username } from './match'
+import type { VehicleId } from './vehicle'
 
 export const THEATER_LINE_MS = 700
 
@@ -59,12 +60,14 @@ export function ownFare(record: MatchRecord, username: Username): number | null 
   return me ? me.finalFare : null
 }
 
-export function planCopy(outcome: MatchRider['outcome']): string {
+// 車種寫在方案裡：要輪椅位的團（或自己搭的人）叫無障礙計程車。
+export function planCopy(outcome: MatchRider['outcome'], vehicle: VehicleId = 'standard'): string {
+  const taxi = vehicle === 'accessible' ? 'wheelchair accessible taxi' : 'taxi'
   switch (outcome) {
     case 'share':
-      return 'Shared taxi plan. Meter split after pickup.'
+      return `Shared ${taxi} plan. Meter split after pickup.`
     case 'solo':
-      return 'Solo taxi'
+      return `Solo ${taxi}`
     default: {
       const _exhaustive: never = outcome
       return _exhaustive
@@ -91,10 +94,15 @@ export function payView(record: MatchRecord, username: Username): PayView | null
   if (!me) return null
   return {
     title: payTitle(me.outcome),
-    plan: planCopy(me.outcome),
+    plan: planCopy(me.outcome, vehicleOf(record, me)),
     shareCount: sharePaxCount(record),
     fare: me.finalFare,
   }
+}
+
+export function vehicleOf(record: MatchRecord, me: MatchRider): VehicleId {
+  if (me.outcome === 'share' && record.trip) return record.trip.vehicle
+  return me.routePage.accessible ? 'accessible' : 'standard'
 }
 
 export function trackFare(

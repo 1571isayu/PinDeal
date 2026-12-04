@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3'
 import {
   isDemoUsername,
+  needOf,
   normalizeUsername,
   removeRider,
   runMatch,
@@ -13,6 +14,7 @@ import { holdExpired, holdModeFor, holdStateOf, type HoldMode } from '../src/eng
 import { AGENT_SYSTEM_PROMPT, agentUserPromptAdopted } from '../src/engine/prompts.ts'
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
 import { planShareRoute } from '../src/engine/shareRoute.ts'
+import { vehicleFor } from '../src/engine/vehicle.ts'
 import { rewriteMatchTheaters, type TheaterRewriteInput } from './theaterLlm.ts'
 
 export type TheaterRewriter = (
@@ -201,7 +203,7 @@ export async function joinMatch(
     const stayInOwn = () =>
       writeMatch(store, { ...collectingRecord(joins, own.lastJoinAt, own.openedAt), id: own.id }, nowOf(options))
     if (joins.length > 1) {
-      if (planShareRoute(joins.map(toShareInput)) != null) return stayInOwn()
+      if (groupFits(joins)) return stayInOwn()
     } else {
       // 團裡只有自己：有別的團合得來就過去；沒有就留在原團，等待時間不重設。
       const others = collectingGroups(store).filter((group) => group.id !== own.id)
@@ -217,12 +219,18 @@ export async function joinMatch(
   return writeMatch(store, { ...collectingRecord(joins, nowIso, best.openedAt), id: best.id }, nowOf(options))
 }
 
-// 能加入的團裡，選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
+// 合得來：步行圈都有交集，而且一台車放得下全團（輪椅位、座位、行李）。
+function groupFits(joins: MatchJoinBody[]): boolean {
+  return vehicleFor(joins.map(needOf)) != null && planShareRoute(joins.map(toShareInput)) != null
+}
+
+// 能加入的團（一台車要放得下）裡，選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
 export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): MatchRecord | null {
   let best: { group: MatchRecord; walkMin: number } | null = null
   for (const group of groups) {
     if (group.joins.length === 0 || group.joins.length >= 4) continue
     const joins = [...group.joins, incoming]
+    if (!vehicleFor(joins.map(needOf))) continue
     const plan = planShareRoute(joins.map(toShareInput))
     const walkMin = plan?.byRider[letterAt(joins.length - 1)]?.walkMin
     if (walkMin == null) continue
