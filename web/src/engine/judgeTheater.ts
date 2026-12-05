@@ -3,6 +3,7 @@ import { parseDemand } from './parse.ts'
 import { formatWait, holdRemainingMs, holdStateOf } from './hold.ts'
 import { letterAt, majorityNeeded, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
+import { pick, type Lang } from '../lang.ts'
 
 export const JUDGE_POLL_MS = 2000
 
@@ -41,14 +42,14 @@ export type JudgeScoreBlock = {
 export type JudgeBlock = JudgeDayBlock | JudgeSysBlock | JudgeMindBlock | JudgePitchBlock | JudgeScoreBlock
 
 // 把團檔譯成評審房間區塊。對白不是成交來源。
-export function judgeThread(record: MatchRecord, nowMs = Date.now()): JudgeBlock[] {
+export function judgeThread(record: MatchRecord, nowMs = Date.now(), lang: Lang = 'en'): JudgeBlock[] {
   switch (record.status) {
     case 'collecting':
-      return collectingThread(record, nowMs)
+      return collectingThread(record, nowMs, lang)
     case 'settled':
-      return settledThread(record)
+      return settledThread(record, lang)
     case 'solo':
-      return soloThread(record)
+      return soloThread(record, lang)
     default: {
       const _exhaustive: never = record.status
       return _exhaustive
@@ -56,111 +57,176 @@ export function judgeThread(record: MatchRecord, nowMs = Date.now()): JudgeBlock
   }
 }
 
-function collectingThread(record: MatchRecord, nowMs: number): JudgeBlock[] {
+function collectingThread(record: MatchRecord, nowMs: number, lang: Lang): JudgeBlock[] {
+  const t = (en: string, zh: string) => pick(lang, en, zh)
   // 等待中的人依加入順序標 A–D，跟成交後的團內代號一致。
   const letters = record.joins.map((_, index) => letterAt(index))
-  const room = letters.length === 0 ? '' : ` In the room: ${agentList(letters)}.`
-  const remaining = Math.ceil(holdRemainingMs(holdStateOf(record), nowMs) / 1000)
+  const room = letters.length === 0 ? '' : t(` In the room: ${agentList(letters, lang)}.`, `房間裡：${agentList(letters, lang)}。`)
+  const wait = formatWait(Math.ceil(holdRemainingMs(holdStateOf(record), nowMs) / 1000))
   return [
-    { kind: 'day', text: `Today · waiting · ${countCopy(letters.length)}${letterTail(letters)}` },
-    { kind: 'sys', text: `Waiting for nearby riders.${room} Hold ${formatWait(remaining)}.` },
+    {
+      kind: 'day',
+      text: t(
+        `Today · waiting · ${countCopy(letters.length, lang)}${letterTail(letters, lang)}`,
+        `今天 · 等待中 · ${countCopy(letters.length, lang)}${letterTail(letters, lang)}`,
+      ),
+    },
+    {
+      kind: 'sys',
+      text: t(`Waiting for nearby riders.${room} Hold ${wait}.`, `正在等附近的乘客。${room}還要等 ${wait}。`),
+    },
   ]
 }
 
-function settledThread(record: MatchRecord): JudgeBlock[] {
+function settledThread(record: MatchRecord, lang: Lang): JudgeBlock[] {
+  const t = (en: string, zh: string) => pick(lang, en, zh)
   const ordered = theaterRiderOrder(record)
   const shareLetters = boardLetters(record)
   const yes = record.riders.filter((rider) => rider.scoreV2 > rider.scoreV1).length
   const need = majorityNeeded(record.riders.length)
   const soloSum = record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
   const meter = record.trip?.meter ?? soloSum
+  const accessible = record.trip?.vehicle === 'accessible'
+  const km = record.trip?.distanceKm.toFixed(1) ?? '0'
+  const min = Math.round(record.trip?.durationMin ?? 0)
   const tripCopy = record.trip
-    ? `${record.trip.vehicle === 'accessible' ? 'accessible taxi' : 'taxi'}, ${record.trip.distanceKm.toFixed(1)} km, ${Math.round(record.trip.durationMin)} min`
-    : 'no shared trip'
+    ? t(`${accessible ? 'accessible taxi' : 'taxi'}, ${km} km, ${min} min`, `${accessible ? '無障礙計程車' : '計程車'}，${km} km，${min} 分鐘`)
+    : t('no shared trip', '沒有共乘')
   const kicked = record.riders.filter((rider) => rider.kicked)
+  const n = record.riders.length
+  const soloList = ordered.map((rider) => `${rider.riderId} NT$${rider.v1.soloFare}`).join(' · ')
+  const adoptedList = ordered.map((rider) => `${rider.riderId} NT$${rider.v2.fare}`).join(' · ')
+  const deltas = ordered
+    .map((rider) => sliceDeltaCopy(rider, lang))
+    .filter((part) => part.length > 0)
+    .join(t('. ', '。'))
+  const boardOrder = shareLetters.map((letter, index) => `${letter} ${index + 1}`).join(' · ')
   return [
     {
       kind: 'day',
-      text: `Today · ${countCopy(record.riders.length)} · doors spaced · ride slices overlap in part`,
+      text: t(
+        `Today · ${countCopy(n, lang)} · doors spaced · ride slices overlap in part`,
+        `今天 · ${countCopy(n, lang)} · 門口分散 · 乘車路段部分重疊`,
+      ),
     },
-    { kind: 'sys', text: 'Structured packs arrived. Pickup circles meet. Dropoff circles meet.' },
+    {
+      kind: 'sys',
+      text: t(
+        'Structured packs arrived. Pickup circles meet. Dropoff circles meet.',
+        '收到每個人的條件。上車步行圈有交集，下車步行圈有交集。',
+      ),
+    },
     {
       kind: 'mind',
-      title: 'Arbiter mind · v1',
+      title: t('Arbiter mind · v1', '仲裁者 · v1'),
       lines: [
-        'Corridor first. Each agent snaps inside its own Max walk.',
-        `Solo meter: ${ordered.map((rider) => `${rider.riderId} NT$${rider.v1.soloFare}`).join(' · ')}.`,
-        `One shared ride: ${tripCopy}. Meter NT$${meter} (solo sum NT$${soloSum}). Split by solo ratio.`,
-        'v1 on the table. Waiting for one surplus pitch each.',
+        t('Corridor first. Each agent snaps inside its own Max walk.', '先找共乘走廊。每個人的上下車點都在自己的步行範圍內。'),
+        t(`Solo meter: ${soloList}.`, `自己搭的跳表：${soloList}。`),
+        t(
+          `One shared ride: ${tripCopy}. Meter NT$${meter} (solo sum NT$${soloSum}). Split by solo ratio.`,
+          `一台車跑一趟：${tripCopy}。跳表 NT$${meter}（自己搭合計 NT$${soloSum}），照自己搭的車資比例分。`,
+        ),
+        t('v1 on the table. Waiting for one surplus pitch each.', 'v1 提出了。等每位代理人各提一個要求。'),
       ],
     },
-    ...ordered.map((rider) => pitchBlock(rider)),
+    ...ordered.map((rider) => pitchBlock(rider, lang)),
     {
       kind: 'mind',
-      title: 'Arbiter mind · v2',
+      title: t('Arbiter mind · v2', '仲裁者 · v2'),
       lines: [
-        `${countWord(ordered.length)} pitches in. Move surplus on each axis, take each give.`,
-        heldCopy(ordered),
-        `${ordered.map((rider) => sliceDeltaCopy(rider)).filter((part) => part.length > 0).join('. ')}.`,
-        `Gap after pitches is split by v1 fare share so the meter stays NT$${meter}.`,
-        `Adopted fares: ${ordered.map((rider) => `${rider.riderId} NT$${rider.v2.fare}`).join(' · ')}.`,
+        t(
+          `${countWord(ordered.length)} pitches in. Move surplus on each axis, take each give.`,
+          `收到 ${ordered.length} 個要求。照每個人爭取與讓出的項目調整。`,
+        ),
+        heldCopy(ordered, lang),
+        deltas ? `${deltas}${t('.', '。')}` : t('No change.', '沒有變動。'),
+        t(
+          `Gap after pitches is split by v1 fare share so the meter stays NT$${meter}.`,
+          `調整後的差額照 v1 車資比例分回每個人，總額維持 NT$${meter}。`,
+        ),
+        t(`Adopted fares: ${adoptedList}.`, `v2 車資：${adoptedList}。`),
       ],
     },
-    ...ordered.map((rider) => scoreBlock(rider)),
+    ...ordered.map((rider) => scoreBlock(rider, lang)),
     {
       kind: 'mind',
-      title: 'Arbiter mind · close',
+      title: t('Arbiter mind · close', '仲裁者 · 結論'),
       lines: [
-        `Yes votes ${yes} / ${record.riders.length}. Majority for ${record.riders.length} riders is ${need}. Adopt ${record.adopted}.`,
-        `${kickCopy(kicked)} Board order ${shareLetters.map((letter, index) => `${letter} ${index + 1}`).join(' · ')}. Ride slices overlap only in part.`,
+        t(
+          `Yes votes ${yes} / ${n}. Majority for ${n} riders is ${need}. Adopt ${record.adopted}.`,
+          `贊成 ${yes} / ${n}。${n} 人要 ${need} 票才過半。採用 ${record.adopted}。`,
+        ),
+        t(
+          `${kickCopy(kicked, lang)} Board order ${boardOrder}. Ride slices overlap only in part.`,
+          `${kickCopy(kicked, lang)}上車順序 ${boardOrder}。乘車路段只有部分重疊。`,
+        ),
       ],
     },
   ]
 }
 
-function soloThread(record: MatchRecord): JudgeBlock[] {
+function soloThread(record: MatchRecord, lang: Lang): JudgeBlock[] {
+  const t = (en: string, zh: string) => pick(lang, en, zh)
   const ordered = [...record.riders].sort((left, right) => left.riderId.localeCompare(right.riderId))
   const letters = ordered.map((rider) => rider.riderId)
   return [
-    { kind: 'day', text: `Today · share failed · ${countCopy(ordered.length)}${letterTail(letters)}` },
-    { kind: 'sys', text: 'Shared taxi failed. Each rider takes a solo taxi.' },
+    {
+      kind: 'day',
+      text: t(
+        `Today · share failed · ${countCopy(ordered.length, lang)}${letterTail(letters, lang)}`,
+        `今天 · 共乘不成立 · ${countCopy(ordered.length, lang)}${letterTail(letters, lang)}`,
+      ),
+    },
+    {
+      kind: 'sys',
+      text: t('Shared taxi failed. Each rider takes a solo taxi.', '共乘不成立，每個人各自搭車。'),
+    },
     ...ordered.map((rider) => ({
       kind: 'score' as const,
       letter: rider.riderId,
-      label: `Agent ${rider.riderId} · score`,
-      lines: ['Share failed.', `Your fare is NT$${rider.finalFare}.`],
+      label: t(`Agent ${rider.riderId} · score`, `代理人 ${rider.riderId} · 評分`),
+      lines: [t('Share failed.', '共乘不成立。'), t(`Your fare is NT$${rider.finalFare}.`, `你的車資是 NT$${rider.finalFare}。`)],
     })),
   ]
 }
 
-function pitchBlock(rider: MatchRider): JudgePitchBlock {
+function pitchBlock(rider: MatchRider, lang: Lang): JudgePitchBlock {
+  const t = (en: string, zh: string) => pick(lang, en, zh)
+  const priority = parseDemand(rider.demand).priority
   return {
     kind: 'pitch',
     letter: rider.riderId,
     label: rider.pitch
-      ? `Agent ${rider.riderId} · ${parseDemand(rider.demand).priority ?? 'notes'} → pitch`
-      : `Agent ${rider.riderId} · no request`,
+      ? t(
+          `Agent ${rider.riderId} · ${priority ?? 'notes'} → pitch`,
+          `代理人 ${rider.riderId} · ${priorityZh(priority)} → 提出要求`,
+        )
+      : t(`Agent ${rider.riderId} · no request`, `代理人 ${rider.riderId} · 沒有要求`),
     lines: [
       rider.pitch
-        ? `Push ${pushPhrase(rider.pitch.axis)}. Give ${givePhrase(rider.pitch.give)}.`
-        : 'No pitch. Keep the v1 slice.',
-      `Walk ${rider.v1.walkMin} min to the corridor.`,
+        ? t(
+            `Push ${pushPhrase(rider.pitch.axis)}. Give ${givePhrase(rider.pitch.give)}.`,
+            `爭取${axisZh(rider.pitch.axis)}，讓出${axisZh(rider.pitch.give)}。`,
+          )
+        : t('No pitch. Keep the v1 slice.', '不提要求，維持 v1。'),
+      t(`Walk ${rider.v1.walkMin} min to the corridor.`, `走 ${rider.v1.walkMin} 分鐘到共乘路線。`),
     ],
   }
 }
 
-function scoreBlock(rider: MatchRider): JudgeScoreBlock {
+function scoreBlock(rider: MatchRider, lang: Lang): JudgeScoreBlock {
+  const t = (en: string, zh: string) => pick(lang, en, zh)
   const vote =
     rider.scoreV2 > rider.scoreV1
-      ? 'v2 scores higher than v1. Yes.'
+      ? t('v2 scores higher than v1. Yes.', 'v2 比 v1 好，贊成。')
       : rider.scoreV2 === rider.scoreV1
-        ? 'v2 ties v1. Not a yes.'
-        : 'v2 scores lower than v1. Not a yes.'
+        ? t('v2 ties v1. Not a yes.', 'v2 跟 v1 一樣，不算贊成。')
+        : t('v2 scores lower than v1. Not a yes.', 'v2 比 v1 差，不贊成。')
   return {
     kind: 'score',
     letter: rider.riderId,
-    label: `Agent ${rider.riderId} · score`,
-    lines: [vote, `Your fare is NT$${rider.finalFare}.`],
+    label: t(`Agent ${rider.riderId} · score`, `代理人 ${rider.riderId} · 評分`),
+    lines: [vote, t(`Your fare is NT$${rider.finalFare}.`, `你的車資是 NT$${rider.finalFare}。`)],
   }
 }
 
@@ -191,45 +257,54 @@ function sortByLetter(riders: MatchRider[]): MatchRider[] {
   return [...riders].sort((left, right) => left.riderId.localeCompare(right.riderId))
 }
 
-function sliceDeltaCopy(rider: MatchRider): string {
+function sliceDeltaCopy(rider: MatchRider, lang: Lang): string {
   const parts: string[] = []
-  pushDelta(parts, 'walk', rider.v2.walkMin - rider.v1.walkMin)
-  pushDelta(parts, 'ride', rider.v2.rideMin - rider.v1.rideMin)
-  pushDelta(parts, 'fare', rider.v2.fare - rider.v1.fare)
+  pushDelta(parts, pick(lang, 'walk', '走路'), rider.v2.walkMin - rider.v1.walkMin)
+  pushDelta(parts, pick(lang, 'ride', '坐車'), rider.v2.rideMin - rider.v1.rideMin)
+  pushDelta(parts, pick(lang, 'fare', '車資'), rider.v2.fare - rider.v1.fare)
   if (parts.length === 0) return ''
-  return `${rider.riderId} ${parts.join(', ')}`
+  return `${rider.riderId} ${parts.join(pick(lang, ', ', '、'))}`
 }
 
-function pushDelta(parts: string[], axis: 'walk' | 'ride' | 'fare', delta: number): void {
+function pushDelta(parts: string[], axis: string, delta: number): void {
   if (delta === 0) return
   parts.push(`${axis} ${signed(delta)}`)
 }
 
 function signed(delta: number): string {
-  return delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`
+  return delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`
 }
 
 // v2 不可讓任何人撞牆。會撞牆的 pitch 不採用。
-function heldCopy(riders: MatchRider[]): string {
+function heldCopy(riders: MatchRider[], lang: Lang): string {
   const held = riders.filter((rider) => rider.pitchHeld)
-  if (held.length === 0) return 'Every pitch keeps all walls.'
-  return `Pitch held (would break a wall): ${held.map((rider) => `Agent ${rider.riderId}`).join(' · ')}.`
+  if (held.length === 0) return pick(lang, 'Every pitch keeps all walls.', '每個要求都沒有讓人超出條件。')
+  const names = held.map((rider) => agentName(rider.riderId, lang)).join(' · ')
+  return pick(lang, `Pitch held (would break a wall): ${names}.`, `暫不採用（會讓人超出條件）：${names}。`)
 }
 
-function kickCopy(kicked: MatchRider[]): string {
-  if (kicked.length === 0) return 'No wall kick.'
-  return `Wall kick: ${sortByLetter(kicked).map((rider) => `Agent ${rider.riderId}`).join(' · ')}.`
+function kickCopy(kicked: MatchRider[], lang: Lang): string {
+  if (kicked.length === 0) return pick(lang, 'No wall kick.', '沒有人因條件被移出。')
+  const names = sortByLetter(kicked)
+    .map((rider) => agentName(rider.riderId, lang))
+    .join(' · ')
+  return pick(lang, `Wall kick: ${names}.`, `因條件移出：${names}。`)
 }
 
-function letterTail(letters: JudgeLetter[]): string {
-  return letters.map((letter) => ` · Agent ${letter}`).join('')
+function agentName(letter: JudgeLetter, lang: Lang): string {
+  return pick(lang, `Agent ${letter}`, `代理人 ${letter}`)
 }
 
-function agentList(letters: JudgeLetter[]): string {
-  return letters.map((letter) => `Agent ${letter}`).join(' · ')
+function letterTail(letters: JudgeLetter[], lang: Lang): string {
+  return letters.map((letter) => ` · ${agentName(letter, lang)}`).join('')
 }
 
-function countCopy(n: number): string {
+function agentList(letters: JudgeLetter[], lang: Lang): string {
+  return letters.map((letter) => agentName(letter, lang)).join(' · ')
+}
+
+function countCopy(n: number, lang: Lang): string {
+  if (lang === 'zh') return `${n} 位乘客`
   return n === 1 ? '1 rider' : `${n} riders`
 }
 
@@ -245,6 +320,38 @@ function countWord(n: number): string {
       return 'Four'
     default:
       return String(n)
+  }
+}
+
+function priorityZh(priority: string | null): string {
+  switch (priority) {
+    case 'time':
+      return '時間'
+    case 'price':
+      return '車資'
+    case 'comfort':
+      return '舒適'
+    case 'direct':
+      return '少繞路'
+    default:
+      return '備註'
+  }
+}
+
+function axisZh(axis: SurplusAxis): string {
+  switch (axis) {
+    case 'fare':
+      return '車資'
+    case 'walk':
+      return '走路'
+    case 'ride':
+      return '坐車時間'
+    case 'ontime':
+      return '準時抵達'
+    default: {
+      const _exhaustive: never = axis
+      return _exhaustive
+    }
   }
 }
 

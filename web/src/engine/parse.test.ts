@@ -23,8 +23,8 @@ describe('flagsFromText', () => {
 describe('parseDemand', () => {
   it('uses form places and 21:40 for rider A', () => {
     const parsed = parseDemand(POSTER_RIDERS.A)
-    expect(parsed.origin).toBe('Hsinchu Railway Station')
-    expect(parsed.destination).toBe('NTHU Gymnasium')
+    expect(parsed.origin).toBe('新竹火車站')
+    expect(parsed.destination).toBe('清華大學體育館')
     expect(parsed.latestArrival).toBe('21:40')
     expect(parsed.extraPay).toBe(true)
     expect(parsed.priority).toBe('time')
@@ -56,7 +56,7 @@ describe('parseDemands', () => {
       POSTER_RIDERS.D,
     ])
     expect(parsed.map((item) => item.riderId)).toEqual(['A', 'B', 'C', 'D'])
-    expect(parsed[1]?.origin).toBe('Beida Road Market')
-    expect(parsed[1]?.destination).toBe('NTHU Library')
+    expect(parsed[1]?.origin).toBe('北大路市場')
+    expect(parsed[1]?.destination).toBe('清華大學圖書館')
   })
 })

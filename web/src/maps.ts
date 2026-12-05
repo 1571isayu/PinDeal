@@ -1,5 +1,6 @@
 import { rememberPlace, searchLocal } from './geo'
 import type { Place } from './types'
+import { mapLanguageOf, readLang } from './lang'
 
 type GoogleAutocompleteService = {
   getPlacePredictions: (
@@ -61,7 +62,7 @@ export function loadGoogleMaps(): Promise<GoogleMapsApi | null> {
   if (!loadPromise) {
     loadPromise = new Promise((resolve) => {
       const script = document.createElement('script')
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&language=en`
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&language=${mapLanguageOf(readLang())}`
       script.async = true
       script.onload = () => resolve(window.google ?? null)
       script.onerror = () => resolve(null)
@@ -120,7 +121,7 @@ export async function fillGooglePlace(id: string): Promise<Place | null> {
 async function nominatimSearch(query: string): Promise<Place[]> {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=tw&q=${encodeURIComponent(query)}`
   const response = await fetch(url, {
-    headers: { Accept: 'application/json', 'Accept-Language': 'en' },
+    headers: { Accept: 'application/json', 'Accept-Language': mapLanguageOf(readLang()) },
   })
   if (!response.ok) return []
   const rows = (await response.json()) as { place_id: number; display_name: string; lat: string; lon: string }[]

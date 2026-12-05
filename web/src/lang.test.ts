@@ -7,3 +7,17 @@ describe('pick', () => {
     expect(pick('zh', 'Log in', '登入')).toBe('登入')
   })
 })
+
+describe('readLang / saveLang', () => {
+  it('沒選過時預設中文', async () => {
+    const { DEFAULT_LANG, readLang } = await import('./lang')
+    expect(DEFAULT_LANG).toBe('zh')
+    expect(readLang()).toBe('zh')
+  })
+
+  it('地圖服務的語言代碼', async () => {
+    const { mapLanguageOf } = await import('./lang')
+    expect(mapLanguageOf('zh')).toBe('zh-TW')
+    expect(mapLanguageOf('en')).toBe('en')
+  })
+})

@@ -2292,20 +2292,46 @@ button {
     animation: none;
   }
 }
-.status-right {
-  display: inline-flex;
+
+.lang-setting {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff;
 }
 
-.lang-toggle {
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
+.lang-setting h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.lang-setting p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--mist);
+}
+
+.lang-options {
+  display: inline-flex;
+  border: 1px solid var(--ink);
   border-radius: 999px;
-  padding: 0 7px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.lang-option {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 13px;
   cursor: pointer;
+}
+
+.lang-option-on {
+  background: var(--ink);
+  color: #fff;
 }

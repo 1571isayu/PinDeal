@@ -6,7 +6,7 @@ import walkIcon from '../assets/icon-pref-walk.png'
 import walletMark from '../assets/wallet.png'
 import { readSessionUsername } from '../auth'
 import { Screen } from '../components/Shell'
-import { useTr } from '../i18n'
+import { useLang, useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 
 const WALK_MAX = 15
@@ -249,6 +249,40 @@ function AccountRowIcon({ kind }: { kind: 'trip' | 'book' | 'pay' | 'acct' }) {
   }
 }
 
+// 介面語言：預設中文，英文是另一個選項。
+function LanguageSetting() {
+  const { lang, setLang } = useLang()
+  const tr = useTr()
+  return (
+    <article className="lang-setting">
+      <div>
+        <h3>{tr('Language', '語言')}</h3>
+        <p>{tr('Language of the app screens.', '介面顯示的語言。')}</p>
+      </div>
+      <div className="lang-options" role="radiogroup" aria-label={tr('Language', '語言')}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={lang === 'zh'}
+          className={`lang-option ${lang === 'zh' ? 'lang-option-on' : ''}`}
+          onClick={() => setLang('zh')}
+        >
+          中文
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={lang === 'en'}
+          className={`lang-option ${lang === 'en' ? 'lang-option-on' : ''}`}
+          onClick={() => setLang('en')}
+        >
+          English
+        </button>
+      </div>
+    </article>
+  )
+}
+
 export function AccountScreen() {
   const navigate = useNavigate()
   const { logout } = useTrip()
@@ -323,6 +357,8 @@ export function AccountScreen() {
             </div>
           ))}
         </div>
+
+        <LanguageSetting />
 
         <button
           type="button"

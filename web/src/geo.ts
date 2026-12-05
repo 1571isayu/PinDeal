@@ -31,7 +31,7 @@ export function searchLocal(query: string): Place[] {
   if (!q) return pool.slice(0, 8)
   const parts = q.split(/\s+/).filter(Boolean)
   return pool.filter((place) => {
-    const hay = `${place.name} ${place.address}`.toLowerCase()
+    const hay = `${place.name} ${place.address} ${place.keywords ?? ''}`.toLowerCase()
     return parts.every((part) => hay.includes(part))
   })
 }

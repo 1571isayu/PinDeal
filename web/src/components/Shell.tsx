@@ -5,7 +5,7 @@ import homeIcon from '../assets/icon-home.png'
 import prefsIcon from '../assets/icon-prefs.png'
 import walletIcon from '../assets/icon-wallet.png'
 import logoUrl from '../assets/logo.png'
-import { LangToggle, useTr } from '../i18n'
+import { useTr } from '../i18n'
 
 const TABS = [
   { to: '/', label: ['Home', '首頁'], icon: homeIcon, large: false },
@@ -24,10 +24,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
             <img className="status-logo" src={logoUrl} alt="" />
             PinDeal
           </span>
-          <span className="status-right">
-            <LangToggle />
-            4G 84%
-          </span>
+          <span>4G  84%</span>
         </div>
         {children}
       </div>

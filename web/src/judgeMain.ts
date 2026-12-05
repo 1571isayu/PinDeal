@@ -1,6 +1,12 @@
 import { fetchJudgeMatch } from './engine/matchApi.ts'
 import { JUDGE_POLL_MS, judgeThread, type JudgeBlock, type JudgeLetter } from './engine/judgeTheater.ts'
 import type { MatchRecord } from './engine/match.ts'
+import { pick, readLang } from './lang.ts'
+
+// 評審頁跟乘客畫面用同一個語言設定（預設中文）。
+const lang = readLang()
+const t = (en: string, zh: string) => pick(lang, en, zh)
+document.documentElement.lang = lang === 'zh' ? 'zh-Hant-TW' : 'en'
 
 let lastJson = ''
 
@@ -15,7 +21,7 @@ async function pull(): Promise<void> {
     // 團檔字串沒變則不重畫。collecting 要重畫剩餘秒。
     if (raw === lastJson && record.status !== 'collecting') return
     lastJson = raw
-    paint(judgeThread(record))
+    paint(judgeThread(record, Date.now(), lang))
     syncHeader(record)
   } catch {
     return
@@ -73,12 +79,17 @@ function syncHeader(record: MatchRecord): void {
     case 'collecting': {
       const n = record.joins.length
       line.textContent =
-        n === 0 ? 'Waiting for riders · 1 arbiter mind' : `${agentCountCopy(n)} waiting · 1 arbiter mind`
+        n === 0
+          ? t('Waiting for riders · 1 arbiter mind', '等待乘客 · 1 位仲裁者')
+          : t(`${agentCountCopy(n)} waiting · 1 arbiter mind`, `${agentCountCopy(n)}等待中 · 1 位仲裁者`)
       return
     }
     case 'settled':
     case 'solo':
-      line.textContent = `${agentCountCopy(record.riders.length)} pitch · 1 arbiter mind`
+      line.textContent = t(
+        `${agentCountCopy(record.riders.length)} pitch · 1 arbiter mind`,
+        `${agentCountCopy(record.riders.length)}提出要求 · 1 位仲裁者`,
+      )
       return
     default: {
       const _exhaustive: never = record.status
@@ -88,6 +99,7 @@ function syncHeader(record: MatchRecord): void {
 }
 
 function agentCountCopy(n: number): string {
+  if (lang === 'zh') return `${n} 位代理人`
   return n === 1 ? '1 user agent' : `${n} user agents`
 }
 

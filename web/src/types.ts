@@ -14,6 +14,8 @@ export type Place = {
   address: string
   lat: number
   lng: number
+  // 本地地點清單的其他名稱（例如簡稱、英文名），搜尋時一起比對。
+  keywords?: string
 }
 
 export type SavedSlotId = 'home' | 'work' | 'favorite'

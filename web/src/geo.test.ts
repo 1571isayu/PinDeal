@@ -3,7 +3,7 @@ import { bookingStops, clipPolyline, interpolate, nearestOnLine, nearestPlace, p
 
 describe('placeById', () => {
   it('returns Hsinchu Railway Station', () => {
-    expect(placeById('hsinchuStation').name).toBe('Hsinchu Railway Station')
+    expect(placeById('hsinchuStation').name).toBe('新竹火車站')
   })
 
   it('throws on an unknown id', () => {
@@ -116,5 +116,15 @@ describe('clipPolyline', () => {
     const slice = clipPolyline(line, { lat: 2, lng: 0 }, { lat: 2.05, lng: 0 })
     expect(slice.length).toBeGreaterThanOrEqual(2)
     expect(slice.some((point) => point.lat === 2)).toBe(true)
+  })
+})
+
+describe('searchLocal 中文與別名', () => {
+  it('用中文簡稱找得到', () => {
+    expect(searchLocal('清大 體育館').some((place) => place.id === 'nthuGym')).toBe(true)
+  })
+
+  it('用英文名稱也找得到', () => {
+    expect(searchLocal('Dongmen').some((place) => place.id === 'hsinchuDongmen')).toBe(true)
   })
 })
