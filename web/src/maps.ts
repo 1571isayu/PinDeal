@@ -201,13 +201,20 @@ function localNear(lat: number, lng: number): Place | null {
   return haversineKm(near, { lat, lng }) <= NEAR_LOCAL_KM ? near : null
 }
 
+// 每個服務最多等這麼久，超過就換下一個，畫面不會一直停在「正在查詢地址」。
+const LOOKUP_TIMEOUT_MS = 4000
+
+function withTimeout<T>(task: Promise<T | null>): Promise<T | null> {
+  return Promise.race([
+    task.catch(() => null),
+    new Promise<null>((resolve) => globalThis.setTimeout(() => resolve(null), LOOKUP_TIMEOUT_MS)),
+  ])
+}
+
 export async function reverseGeocode(lat: number, lng: number): Promise<Place> {
-  try {
-    const hit = (await googleReverse(lat, lng)) ?? (googleMapsKey() ? null : await nominatimReverse(lat, lng))
-    if (hit) return rememberPlace(hit)
-  } catch {
-    // 連不到地圖服務：改用本地清單或座標。
-  }
+  // Google（有 key 而且有開 Geocoding API）→ 查不到或失敗再用 Nominatim。
+  const hit = (await withTimeout(googleReverse(lat, lng))) ?? (await withTimeout(nominatimReverse(lat, lng)))
+  if (hit) return rememberPlace(hit)
   const local = localNear(lat, lng)
   if (local) return local
   const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`

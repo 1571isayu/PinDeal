@@ -1,4 +1,5 @@
 import { pick, useLang, type Lang } from '../i18n'
+import { TILE_OPTIONS, TILE_URL } from '../mapTiles'
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import viaPinUrl from '../assets/via-pin.svg?url'
@@ -220,22 +221,14 @@ export function MapCanvas({
 
     const map = L.map(host, {
       zoomControl: false,
-      attributionControl: false,
+      attributionControl: true,
       dragging: interactive,
       scrollWheelZoom: interactive,
       doubleClickZoom: interactive,
       touchZoom: interactive,
     })
-    const light = variant === 'direct'
-    L.tileLayer(
-      light
-        ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {
-        maxZoom: 19,
-        subdomains: light ? 'abcd' : 'abc',
-      },
-    ).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
+    map.attributionControl?.setPrefix(false)
     map.setView([24.8018, 120.9717], 14)
     if (!map.getPane('fixedLabels')) {
       const pane = map.createPane('fixedLabels')

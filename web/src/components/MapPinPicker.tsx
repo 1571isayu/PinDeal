@@ -2,6 +2,7 @@ import L from 'leaflet'
 import { useEffect, useRef, useState } from 'react'
 import { useTr } from '../i18n'
 import { reverseGeocode } from '../maps'
+import { TILE_OPTIONS, TILE_URL } from '../mapTiles'
 import type { LatLng, Place } from '../types'
 
 // 在地圖上設定地點（參考 55688）：大頭針固定在地圖中間，乘客拖動地圖，
@@ -33,11 +34,8 @@ export function MapPinPicker({ field, start, onConfirm, onClose }: MapPinPickerP
     if (!host) return
     const center = start ?? DEFAULT_CENTER
     const map = L.map(host, { zoomControl: false, attributionControl: true }).setView([center.lat, center.lng], 17)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '© OpenStreetMap © CARTO',
-    }).addTo(map)
+    L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map)
+    map.attributionControl?.setPrefix(false)
     mapRef.current = map
 
     let timer = 0

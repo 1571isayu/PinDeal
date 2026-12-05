@@ -1259,7 +1259,7 @@ button {
 .map-locate {
   position: absolute;
   right: 10px;
-  bottom: 10px;
+  bottom: 26px;
   z-index: 500;
   display: grid;
   place-items: center;
@@ -2498,4 +2498,8 @@ button {
 
 .pin-picker-sheet .cta {
   margin-top: 8px;
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
 }

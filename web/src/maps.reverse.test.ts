@@ -38,3 +38,14 @@ describe('reverseGeocode 在地圖上選點', () => {
     expect(place.id).toMatch(/^pin-/)
   })
 })
+
+describe('reverseGeocode 不會卡住', () => {
+  it('地圖服務一直沒回應：4 秒後改用本地地點或座標', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
+    const pending = reverseGeocode(24.80181, 120.97171)
+    await vi.advanceTimersByTimeAsync(4100)
+    expect((await pending).id).toBe('hsinchuStation')
+    vi.useRealTimers()
+  })
+})
