@@ -214,7 +214,7 @@ export function pitchFromDemand(demand: RiderDemand): Pitch | null {
       return { axis: 'ontime', give: 'fare', note: 'Keep this rider on time. Fare can move.' }
     case 'price':
       return { axis: 'fare', give: 'walk', note: 'Push fare down. Walk can increase.' }
-    case 'comfort':
+    case 'walk':
       return { axis: 'walk', give: 'fare', note: 'Keep the walk short. Fare can move.' }
     case 'direct':
       return { axis: 'ride', give: 'fare', note: 'Keep the ride short. Fare can move.' }

@@ -6,7 +6,8 @@ export type Username = string
 // demo 帳號：不需密碼，設定頁帶入 data.ts 的人設。
 export type DemoUsername = 'Yu' | 'Chiang' | 'Lin' | 'Yang'
 
-export type Priority = 'time' | 'price' | 'comfort' | 'direct'
+// 乘客「最在意」的一項：準時、便宜、少走路、少繞路。null 表示沒有特別。
+export type Priority = 'time' | 'price' | 'walk' | 'direct'
 
 export type Place = {
   id: string

@@ -18,6 +18,8 @@ import { placesOf } from '../components/RequirePlaces'
 import { userBookingView } from '../geo'
 import { useTrip } from '../TripContext'
 import { useLang, useTr } from '../i18n'
+import { PriorityPicker } from '../components/PriorityPicker'
+import { WALK_MAX, WALK_MIN, worstDelayMin } from '../priority'
 import type { RiderDemand } from '../types'
 
 const NOTES_MAX = 300
@@ -66,6 +68,9 @@ export function DetailsScreen() {
   const patch = (partial: Partial<RiderDemand>) => setYou({ ...you, ...partial })
   const sharedCap = drive.durationMin + you.maxDetourMin
   const walkMin = walkLimitOf(you.accessibility, you.maxWalkMin)
+  // 舊設定只有「願意多付錢準時到」的勾選：勾了當作「準時」。
+  const priority = you.priority ?? (you.extraPay ? 'time' : null)
+  const worst = worstDelayMin(walkMin, you.maxDetourMin)
   const walkCircles = useMemo(
     () => riderCircles(origin, destination, walkMin),
     [destination, origin, walkMin],
@@ -84,7 +89,7 @@ export function DetailsScreen() {
       maxWalkMin: you.maxWalkMin,
       bags: you.luggageCount,
       accessible: you.accessibility,
-      extraPay: you.extraPay,
+      extraPay: priority === 'time',
       notes: you.rawText,
     })
     const username = readSessionUsername() ?? usernameForRider(you.id)
@@ -151,18 +156,12 @@ export function DetailsScreen() {
             <p className="route-prefs-lead">{tr('Adjust your preferences to find the best match', '調整條件，找到最合適的共乘')}</p>
 
             <label className="route-pref">
-              <span className="route-pref-top route-pref-extra">
+              <span className="route-pref-top">
                 <img src={timeIcon} alt="" />
-                {tr('Extra time vs solo', '比自己搭多花的時間')}
+                {tr('Max extra time in the taxi', '車上最多多坐')}
                 <b>
                   {you.maxDetourMin} {tr('min', '分鐘')}
                 </b>
-                <small>
-                  {tr(
-                    `A shared ride may take up to ${sharedCap} min (${drive.durationMin} + ${you.maxDetourMin}).`,
-                    `共乘最多坐 ${sharedCap} 分鐘（${drive.durationMin} + ${you.maxDetourMin}）。`,
-                  )}
-                </small>
               </span>
               <input
                 type="range"
@@ -171,20 +170,26 @@ export function DetailsScreen() {
                 value={you.maxDetourMin}
                 onChange={(event) => patch({ maxDetourMin: Number(event.target.value) })}
               />
+              <small className="route-pref-note">
+                {tr(
+                  `Time in the taxi only, compared with riding alone (up to ${sharedCap} min in the taxi).`,
+                  `只算坐在車上的時間，跟自己搭比（車上最多坐 ${sharedCap} 分鐘）。`,
+                )}
+              </small>
             </label>
 
             <label className="route-pref">
               <span className="route-pref-top">
                 <img src={walkIcon} alt="" />
-                {tr('Max walk time', '最多走路時間')}
+                {tr('Max walk at each end', '上下車各最多走')}
                 <b>
                   {walkMin} {tr('min', '分鐘')}
                 </b>
               </span>
               <input
                 type="range"
-                min={0}
-                max={20}
+                min={WALK_MIN}
+                max={WALK_MAX}
                 value={walkMin}
                 disabled={you.accessibility}
                 onChange={(event) => patch({ maxWalkMin: Number(event.target.value) })}
@@ -195,10 +200,20 @@ export function DetailsScreen() {
                 </small>
               ) : (
                 <small className="route-pref-note">
-                  {tr('A short walk to the shared route keeps detours short.', '走一小段到共乘路線，可以減少繞路。')}
+                  {tr(
+                    `Before pickup and after dropoff, each up to this time (${WALK_MIN}–${WALK_MAX} min).`,
+                    `上車前、下車後各算一次，各自不超過這個時間（${WALK_MIN}–${WALK_MAX} 分鐘）。`,
+                  )}
                 </small>
               )}
             </label>
+
+            <p className="route-worst">
+              {tr(
+                `At most about ${worst} min later than riding alone (walk ${walkMin} + taxi ${you.maxDetourMin} + walk ${walkMin}).`,
+                `最多可能比自己搭晚約 ${worst} 分鐘到（走 ${walkMin} + 多坐 ${you.maxDetourMin} + 走 ${walkMin}）。`,
+              )}
+            </p>
 
             <label className="route-pref">
               <span className="route-pref-top">
@@ -235,24 +250,22 @@ export function DetailsScreen() {
                   {tr('Request a wheelchair accessible taxi', '需要可以載輪椅的計程車')}
                 </span>
               </label>
-              <label className={`route-check ${you.extraPay ? 'route-check-on' : ''}`}>
-                <input
-                  type="checkbox"
-                  checked={you.extraPay}
-                  onChange={(event) => patch({ extraPay: event.target.checked })}
-                />
-                <span className="route-check-box" aria-hidden />
-                <img src={timeIcon} alt="" />
-                <span>
-                  <b>{tr('Pay extra to stay on time', '願意多付錢準時到')}</b>
-                  {tr('I can pay extra to reduce waiting time', '我可以多付一點，減少等待時間')}
-                </span>
-              </label>
+            </div>
+
+            <div className="route-priority">
+              <h4>{tr('What matters most', '我最在意')}</h4>
+              <p>
+                {tr(
+                  'Pick one, or leave it. Riders who pick the same are matched first, and your agent pushes for it.',
+                  '選一個，或不選。選一樣的人會優先湊在一起，你的代理人也會往這個方向幫你爭取。',
+                )}
+              </p>
+              <PriorityPicker value={priority} onChange={(next) => patch({ priority: next, extraPay: false })} />
             </div>
 
             <label className="route-notes">
               <span className="route-pref-top">
-                {tr('Notes for matching (optional)', '配對備註（選填）')}
+                {tr('Other notes (optional)', '其他補充（選填）')}
                 <b>
                   {notes.length}/{NOTES_MAX}
                 </b>

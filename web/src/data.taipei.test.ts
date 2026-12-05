@@ -45,14 +45,18 @@ describe('台北 demo 人設', () => {
     ])
   })
 
-  it('備註寫的是台北的地點，解析出的優先順序不變', () => {
-    expect(cloneRider('A').rawText).toContain('國立臺北教育大學上車，臺北車站下車')
+  it('「我最在意」：Yu 準時、Lin 便宜、Chiang 少走路、Yang 少繞路；備註不重複上面選過的', () => {
     expect(['A', 'B', 'C', 'D'].map((id) => parseDemand(cloneRider(id as 'A')).priority)).toEqual([
       'time',
       'price',
-      'comfort',
+      'walk',
       'direct',
     ])
+    for (const id of ['A', 'B', 'C', 'D'] as const) {
+      const { rawText, origin, destination } = cloneRider(id)
+      expect(rawText).not.toContain(origin!.name)
+      expect(rawText).not.toContain(destination!.name)
+    }
   })
 
   it('2、3、4 人都能共乘成團，用台北的費率', () => {

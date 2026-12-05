@@ -326,11 +326,11 @@ function countWord(n: number): string {
 function priorityZh(priority: string | null): string {
   switch (priority) {
     case 'time':
-      return '時間'
+      return '準時'
     case 'price':
-      return '車資'
-    case 'comfort':
-      return '舒適'
+      return '便宜'
+    case 'walk':
+      return '少走路'
     case 'direct':
       return '少繞路'
     default:

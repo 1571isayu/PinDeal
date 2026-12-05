@@ -184,7 +184,7 @@ describe('runMatch', () => {
     const record = runMatch([
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
       seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
-      seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'comfort' }),
+      seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
     ])
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     expect(record.adopted).toBe('v2')

@@ -39,12 +39,15 @@ describe('優先順序只來自乘客自己填的資料', () => {
     expect(parseDemand({ ...cloneHsinchuRider('B'), ...SILENT, extraPay: true }).priority).toBe('time')
   })
 
-  it('備註寫「想省時間」時為 time，不是 price', () => {
-    expect(parseDemand({ ...cloneHsinchuRider('B'), ...SILENT, rawText: '想省時間' }).priority).toBe('time')
+  it('備註不會被拿來猜優先順序：寫「想省時間」「便宜一點」都還是沒有特別', () => {
+    expect(parseDemand({ ...cloneHsinchuRider('B'), ...SILENT, rawText: '想省時間' }).priority).toBeNull()
+    expect(parseDemand({ ...cloneHsinchuRider('A'), ...SILENT, rawText: '便宜一點' }).priority).toBeNull()
   })
 
-  it('備註寫「便宜一點」時為 price', () => {
-    expect(parseDemand({ ...cloneHsinchuRider('A'), ...SILENT, rawText: '便宜一點' }).priority).toBe('price')
+  it('乘客選的「我最在意」就是優先順序', () => {
+    for (const priority of ['time', 'price', 'walk', 'direct'] as const) {
+      expect(parseDemand({ ...cloneHsinchuRider('A'), ...SILENT, priority }).priority).toBe(priority)
+    }
   })
 
   it('沒有優先順序時沒有 pitch', () => {

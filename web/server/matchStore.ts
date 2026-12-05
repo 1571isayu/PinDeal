@@ -15,6 +15,7 @@ import { AGENT_SYSTEM_PROMPT, agentUserPromptAdopted } from '../src/engine/promp
 import type { MatchJoinBody } from '../src/engine/routePage.ts'
 import { planShareRoute } from '../src/engine/shareRoute.ts'
 import { vehicleFor } from '../src/engine/vehicle.ts'
+import { parseDemand } from '../src/engine/parse.ts'
 import { rewriteMatchTheaters, type TheaterRewriteInput } from './theaterLlm.ts'
 
 export type TheaterRewriter = (
@@ -227,9 +228,16 @@ function groupFits(joins: MatchJoinBody[]): boolean {
   return vehicleFor(joins.map(needOf)) != null && planShareRoute(joins.map(toShareInput)) != null
 }
 
-// 能加入的團（一台車要放得下）裡，選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
+// 能加入的團（一台車要放得下）裡，先選「最在意」相同的人多的團，再選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
+// 同樣「最在意」的人數：此人選了優先順序時，團裡有幾個人跟他一樣。沒選時都算 0。
+function samePriorityCount(group: MatchRecord, incoming: MatchJoinBody): number {
+  const mine = parseDemand(incoming.demand).priority
+  if (!mine) return 0
+  return group.joins.filter((join) => parseDemand(join.demand).priority === mine).length
+}
+
 export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): MatchRecord | null {
-  let best: { group: MatchRecord; walkMin: number } | null = null
+  let best: { group: MatchRecord; same: number; walkMin: number } | null = null
   for (const group of groups) {
     if (group.joins.length === 0 || group.joins.length >= 4) continue
     const joins = [...group.joins, incoming]
@@ -237,7 +245,9 @@ export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): Match
     const plan = planShareRoute(joins.map(toShareInput))
     const walkMin = plan?.byRider[letterAt(joins.length - 1)]?.walkMin
     if (walkMin == null) continue
-    if (!best || walkMin < best.walkMin) best = { group, walkMin }
+    const same = samePriorityCount(group, incoming)
+    // 先選「最在意」相同的人比較多的團；一樣多再選走路最少的。
+    if (!best || same > best.same || (same === best.same && walkMin < best.walkMin)) best = { group, same, walkMin }
   }
   return best?.group ?? null
 }

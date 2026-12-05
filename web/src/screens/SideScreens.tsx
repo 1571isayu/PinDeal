@@ -7,9 +7,10 @@ import walletMark from '../assets/wallet.png'
 import { readSessionUsername } from '../auth'
 import { Screen } from '../components/Shell'
 import { useLang, useTr } from '../i18n'
+import { PriorityPicker } from '../components/PriorityPicker'
+import { WALK_MAX, WALK_MIN } from '../priority'
 import { useTrip } from '../TripContext'
 
-const WALK_MAX = 15
 
 const PREF_ICONS = {
   time: timeIcon,
@@ -45,7 +46,8 @@ function PrefSwitch({
 export function PrefsScreen() {
   const { you, setYou } = useTrip()
   const tr = useTr()
-  const walkMin = Math.min(WALK_MAX, you.maxWalkMin)
+  const walkMin = Math.min(WALK_MAX, Math.max(WALK_MIN, you.maxWalkMin))
+  const priority = you.priority ?? (you.extraPay ? 'time' : null)
 
   return (
     <Screen withTabs>
@@ -59,15 +61,11 @@ export function PrefsScreen() {
               <PrefIcon kind="time" />
             </span>
             <div className="pref-copy">
-              <h3>{tr('Pay extra to stay on time', '願意多付錢準時到')}</h3>
-              <p>{tr('Get matched with riders who are more likely to arrive on time.', '優先配對比較能準時到的共乘。')}</p>
+              <h3>{tr('What matters most', '我最在意')}</h3>
+              <p>{tr('Riders who pick the same are matched first.', '選一樣的人會優先湊在一起。')}</p>
             </div>
-            <PrefSwitch
-              label={tr('Pay extra to stay on time', '願意多付錢準時到')}
-              on={you.extraPay}
-              onToggle={() => setYou({ ...you, extraPay: !you.extraPay })}
-            />
           </div>
+          <PriorityPicker value={priority} onChange={(next) => setYou({ ...you, priority: next, extraPay: false })} />
         </article>
 
         <article className="pref-card">
@@ -93,7 +91,7 @@ export function PrefsScreen() {
               <PrefIcon kind="walk" />
             </span>
             <div className="pref-copy">
-              <h3>{tr('Max walking time', '最多走路時間')}</h3>
+              <h3>{tr('Max walk at each end', '上下車各最多走')}</h3>
             </div>
             <strong className="pref-walk-val">
               {walkMin} {tr('min', '分鐘')}
@@ -102,14 +100,18 @@ export function PrefsScreen() {
           <label className="pref-slider">
             <input
               type="range"
-              min={0}
+              min={WALK_MIN}
               max={WALK_MAX}
               value={walkMin}
               onChange={(event) => setYou({ ...you, maxWalkMin: Number(event.target.value) })}
             />
             <span className="pref-slider-ends">
-              <span>0 {tr('min', '分鐘')}</span>
-              <span>15 {tr('min', '分鐘')}</span>
+              <span>
+                {WALK_MIN} {tr('min', '分鐘')}
+              </span>
+              <span>
+                {WALK_MAX} {tr('min', '分鐘')}
+              </span>
             </span>
           </label>
           <p className="pref-note">

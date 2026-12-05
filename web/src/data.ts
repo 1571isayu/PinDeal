@@ -126,7 +126,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Yu',
     title: 'Ms.',
     rawText:
-      '國立臺北教育大學上車，臺北車站下車。21:40 前要到。可以多付一點，但最多等 10 分鐘。',
+      '21:40 前要到，有點趕。',
     origin: PLACES.ntue,
     destination: PLACES.taipeiStation,
     latestArrival: '21:40',
@@ -135,8 +135,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     maxDetourMin: 20,
     luggageCount: 0,
     accessibility: false,
-    extraDemand: '準點優先，願意多付錢準時到。',
-    priority: null,
+    extraDemand: '',
+    priority: 'time',
     extraPay: true,
     privateFloor: {
       maxFare: 480,
@@ -148,7 +148,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Lin',
     title: 'Mr.',
     rawText:
-      '國北教大實小上車，中山下車。時間彈性，想要便宜一點，最多可以等 15 分鐘。',
+      '',
     origin: PLACES.ntueKids,
     destination: PLACES.zhongshan,
     latestArrival: '08:00',
@@ -157,8 +157,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     maxDetourMin: 18,
     luggageCount: 0,
     accessibility: false,
-    extraDemand: '便宜優先。',
-    priority: null,
+    extraDemand: '',
+    priority: 'price',
     extraPay: false,
     privateFloor: {
       maxFare: 280,
@@ -170,7 +170,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Chiang',
     title: 'Ms.',
     rawText:
-      '大安森林公園上車，西門町商圈下車。我有兩個大行李箱，需要後車廂。',
+      '兩個大行李箱，上下車需要一點時間。',
     origin: PLACES.daanPark,
     destination: PLACES.ximending,
     latestArrival: '07:40',
@@ -179,8 +179,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     maxDetourMin: 15,
     luggageCount: 2,
     accessibility: false,
-    extraDemand: '大行李，需要後車廂。',
-    priority: null,
+    extraDemand: '',
+    priority: 'walk',
     extraPay: false,
     privateFloor: {
       maxFare: 320,
@@ -192,7 +192,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Yang',
     title: 'Mr.',
     rawText:
-      '國立臺北教育大學上車，臺北車站下車。不想繞太遠，可以走到附近集合。',
+      '',
     origin: PLACES.ntue,
     destination: PLACES.taipeiStation,
     latestArrival: '07:50',
@@ -201,8 +201,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     maxDetourMin: 10,
     luggageCount: 0,
     accessibility: false,
-    extraDemand: '繞路短一點，可以走到附近集合。',
-    priority: null,
+    extraDemand: '',
+    priority: 'direct',
     extraPay: false,
     privateFloor: {
       maxFare: 260,
@@ -258,25 +258,25 @@ const HSINCHU_TRIPS: Record<RiderId, Pick<RiderDemand, 'origin' | 'destination' 
     origin: PLACES.hsinchuStation,
     destination: PLACES.nthuGym,
     maxWalkMin: 8,
-    rawText: '新竹火車站上車，清大體育館下車。21:40 前要到。可以多付一點，但最多等 10 分鐘。',
+    rawText: '21:40 前要到，有點趕。',
   },
   B: {
     origin: PLACES.hsinchuBeida,
     destination: PLACES.nthuLibrary,
     maxWalkMin: 10,
-    rawText: '北大路市場上車，清大圖書館下車。時間彈性，想要便宜一點，最多可以等 15 分鐘。',
+    rawText: '',
   },
   C: {
     origin: PLACES.hsinchuDongmen,
     destination: PLACES.nthuMainGate,
     maxWalkMin: 6,
-    rawText: '東門城上車，清大正門下車。我有兩個大行李箱，需要後車廂。',
+    rawText: '兩個大行李箱，上下車需要一點時間。',
   },
   D: {
     origin: PLACES.hsinchuStation,
     destination: PLACES.nthuGym,
     maxWalkMin: 10,
-    rawText: '新竹火車站上車，清大體育館下車。不想繞太遠，可以走到附近集合。',
+    rawText: '',
   },
 }
 
