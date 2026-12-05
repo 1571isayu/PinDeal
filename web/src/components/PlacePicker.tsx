@@ -15,6 +15,8 @@ type PlacePickerProps = {
   onPick: (field: 'origin' | 'destination', place: Place) => void
   onConfirm: () => void
   onClose: () => void
+  // true：還不能確認（例如上下車點還沒選齊）。
+  confirmDisabled?: boolean
 }
 
 export function PlacePicker({
@@ -24,6 +26,7 @@ export function PlacePicker({
   onPick,
   onConfirm,
   onClose,
+  confirmDisabled = false,
 }: PlacePickerProps) {
   const { savedSlots, recents, setSavedPlace, pushRecent } = useTrip()
   const tr = useTr()
@@ -68,8 +71,14 @@ export function PlacePicker({
       setSavedPlace(savingSlot, filled)
       setSavingSlot(null)
     }
-    setQuery(filled.name)
     setHits([])
+    // 選完上車點、下車點還沒選：直接跳到下車點。
+    if (focus === 'origin' && !destination) {
+      setFocus('destination')
+      setQuery('')
+      return
+    }
+    setQuery(filled.name)
   }
 
   function applySaved(place: Place) {
@@ -77,7 +86,9 @@ export function PlacePicker({
   }
 
   const title = focus === 'origin' ? tr('Set pickup', '設定上車地點') : tr('Set dropoff', '設定下車地點')
-  const openDropdown = hits.length > 0 && query.trim().length > 0
+  // 還沒打字（輸入框裡是已選好的地點名稱）時不展開建議清單。
+  const chosenName = focus === 'origin' ? origin?.name : destination?.name
+  const openDropdown = hits.length > 0 && query.trim().length > 0 && query !== chosenName
 
   return (
     <div className="place-editor" role="dialog" aria-label={title}>
@@ -213,7 +224,7 @@ export function PlacePicker({
       ) : null}
 
       <div className="dock">
-        <button type="button" className="cta" onClick={onConfirm}>
+        <button type="button" className="cta" onClick={onConfirm} disabled={confirmDisabled}>
           {tr('Confirm', '確認')}
         </button>
       </div>
