@@ -4,6 +4,7 @@ import { rememberPlace, searchLocal } from '../geo'
 import { useTr } from '../i18n'
 import { SLOT_LABELS } from '../labels'
 import { useTrip } from '../TripContext'
+import { MapPinPicker } from './MapPinPicker'
 import type { Place, SavedSlotId } from '../types'
 
 type PlacePickerProps = {
@@ -30,6 +31,7 @@ export function PlacePicker({
   const [query, setQuery] = useState(picking === 'origin' ? (origin?.name ?? '') : (destination?.name ?? ''))
   const [hits, setHits] = useState<Place[]>([])
   const [savingSlot, setSavingSlot] = useState<SavedSlotId | null>(null)
+  const [pinOpen, setPinOpen] = useState(false)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -175,6 +177,39 @@ export function PlacePicker({
             ))}
           </ul>
         </section>
+      ) : null}
+
+      <button type="button" className="map-set-row" onClick={() => setPinOpen(true)}>
+        <span className="map-set-ico" aria-hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <path
+              d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+            <circle cx="12" cy="10" r="2.2" fill="currentColor" />
+          </svg>
+        </span>
+        <span>
+          <b>{tr('Set location on map', '在地圖上設定地點')}</b>
+          <small>{tr('Move the map to place a pin', '拖動地圖，用大頭針選位置')}</small>
+        </span>
+        <span className="map-set-arrow" aria-hidden>
+          ›
+        </span>
+      </button>
+
+      {pinOpen ? (
+        <MapPinPicker
+          field={focus}
+          start={focus === 'origin' ? origin : destination}
+          onClose={() => setPinOpen(false)}
+          onConfirm={(place) => {
+            setPinOpen(false)
+            void choose(place)
+          }}
+        />
       ) : null}
 
       <div className="dock">

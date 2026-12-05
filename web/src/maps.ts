@@ -1,6 +1,7 @@
-import { rememberPlace, searchLocal } from './geo'
+import { haversineKm } from './engine/corridor'
+import { nearestPlace, rememberPlace, searchLocal } from './geo'
 import type { Place } from './types'
-import { mapLanguageOf, readLang } from './lang'
+import { mapLanguageOf, pick, readLang } from './lang'
 
 type GoogleAutocompleteService = {
   getPlacePredictions: (
@@ -34,6 +35,12 @@ type GoogleMapsApi = {
           waypoints?: { location: { lat: number; lng: number } }[]
         },
         callback: (result: unknown, status: string) => void,
+      ) => void
+    }
+    Geocoder?: new () => {
+      geocode: (
+        request: { location: { lat: number; lng: number } },
+        callback: (results: { formatted_address?: string; place_id?: string }[] | null, status: string) => void,
       ) => void
     }
     places: {
@@ -151,4 +158,59 @@ export async function searchAddresses(query: string): Promise<Place[]> {
   } catch {
     return local.slice(0, 8)
   }
+}
+// 在地圖上選點：用座標反查地址（Google → Nominatim → 本地地點清單）。
+// 查不到時用座標當名稱，照樣可以選。
+const NEAR_LOCAL_KM = 0.12
+
+function pinId(lat: number, lng: number): string {
+  return `pin-${lat.toFixed(5)},${lng.toFixed(5)}`
+}
+
+// 地址的第一段當名稱（去掉國家與郵遞區號），完整地址當說明。
+export function nameFromAddress(address: string): string {
+  const cleaned = address.replace(/^台灣/, '').replace(/^\d{3,6}/, '').trim()
+  return cleaned.split(/[,，]/)[0]?.trim() || address
+}
+
+async function googleReverse(lat: number, lng: number): Promise<Place | null> {
+  const api = await loadGoogleMaps()
+  const Geocoder = api?.maps.Geocoder
+  if (!Geocoder) return null
+  return new Promise((resolve) => {
+    new Geocoder().geocode({ location: { lat, lng } }, (results, status) => {
+      const address = status === 'OK' ? results?.[0]?.formatted_address : undefined
+      resolve(address ? { id: pinId(lat, lng), name: nameFromAddress(address), address, lat, lng } : null)
+    })
+  })
+}
+
+async function nominatimReverse(lat: number, lng: number): Promise<Place | null> {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json', 'Accept-Language': mapLanguageOf(readLang()) },
+  })
+  if (!response.ok) return null
+  const row = (await response.json()) as { name?: string; display_name?: string }
+  if (!row.display_name) return null
+  return { id: pinId(lat, lng), name: row.name || nameFromAddress(row.display_name), address: row.display_name, lat, lng }
+}
+
+function localNear(lat: number, lng: number): Place | null {
+  const near = nearestPlace(lat, lng)
+  return haversineKm(near, { lat, lng }) <= NEAR_LOCAL_KM ? near : null
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<Place> {
+  try {
+    const hit = (await googleReverse(lat, lng)) ?? (googleMapsKey() ? null : await nominatimReverse(lat, lng))
+    if (hit) return rememberPlace(hit)
+  } catch {
+    // 連不到地圖服務：改用本地清單或座標。
+  }
+  const local = localNear(lat, lng)
+  if (local) return local
+  const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+  const name = pick(readLang(), 'Pinned location', '地圖上選的位置')
+  return rememberPlace({ id: pinId(lat, lng), name, address: coords, lat, lng })
 }
