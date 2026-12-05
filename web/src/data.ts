@@ -65,6 +65,55 @@ export const PLACES: Record<string, Place> = {
     lat: 24.7969,
     lng: 120.9918,
   },
+  // 台北的 demo 地點（demo 帳號預設在台北）。
+  ntue: {
+    id: 'ntue',
+    name: '國立臺北教育大學',
+    address: '臺北市大安區和平東路二段134號',
+    keywords: '北教大 臺北教育大學 台北教育大學 NTUE',
+    lat: 25.0244,
+    lng: 121.5446,
+  },
+  ntueKids: {
+    id: 'ntueKids',
+    name: '國北教大實小',
+    address: '臺北市大安區和平東路二段94號',
+    keywords: '北教大實小 實驗小學 附小',
+    lat: 25.0257,
+    lng: 121.5424,
+  },
+  daanPark: {
+    id: 'daanPark',
+    name: '大安森林公園',
+    address: '臺北市大安區新生南路二段1號',
+    keywords: '大安公園 Daan Park',
+    lat: 25.0298,
+    lng: 121.5359,
+  },
+  taipeiStation: {
+    id: 'taipeiStation',
+    name: '臺北車站',
+    address: '臺北市中正區北平西路3號',
+    keywords: '台北車站 北車 Taipei Main Station',
+    lat: 25.0478,
+    lng: 121.517,
+  },
+  zhongshan: {
+    id: 'zhongshan',
+    name: '中山',
+    address: '臺北市中山區南京西路16號（捷運中山站）',
+    keywords: '中山站 南西 Zhongshan',
+    lat: 25.0527,
+    lng: 121.5204,
+  },
+  ximending: {
+    id: 'ximending',
+    name: '西門町商圈',
+    address: '臺北市萬華區漢中街',
+    keywords: '西門町 西門 Ximending',
+    lat: 25.0423,
+    lng: 121.5075,
+  },
 }
 
 export const PLACE_LIST = Object.values(PLACES)
@@ -77,12 +126,12 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Yu',
     title: 'Ms.',
     rawText:
-      '新竹火車站上車，清大體育館下車。21:40 前要到。可以多付一點，但最多等 10 分鐘。',
-    origin: PLACES.hsinchuStation,
-    destination: PLACES.nthuGym,
+      '國立臺北教育大學上車，臺北車站下車。21:40 前要到。可以多付一點，但最多等 10 分鐘。',
+    origin: PLACES.ntue,
+    destination: PLACES.taipeiStation,
     latestArrival: '21:40',
     maxWaitMin: 10,
-    maxWalkMin: 8,
+    maxWalkMin: 12,
     maxDetourMin: 20,
     luggageCount: 0,
     accessibility: false,
@@ -99,12 +148,12 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Lin',
     title: 'Mr.',
     rawText:
-      '北大路市場上車，清大圖書館下車。時間彈性，想要便宜一點，最多可以等 15 分鐘。',
-    origin: PLACES.hsinchuBeida,
-    destination: PLACES.nthuLibrary,
+      '國北教大實小上車，中山下車。時間彈性，想要便宜一點，最多可以等 15 分鐘。',
+    origin: PLACES.ntueKids,
+    destination: PLACES.zhongshan,
     latestArrival: '08:00',
     maxWaitMin: 15,
-    maxWalkMin: 10,
+    maxWalkMin: 15,
     maxDetourMin: 18,
     luggageCount: 0,
     accessibility: false,
@@ -121,12 +170,12 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Chiang',
     title: 'Ms.',
     rawText:
-      '東門城上車，清大正門下車。我有兩個大行李箱，需要後車廂。',
-    origin: PLACES.hsinchuDongmen,
-    destination: PLACES.nthuMainGate,
+      '大安森林公園上車，西門町商圈下車。我有兩個大行李箱，需要後車廂。',
+    origin: PLACES.daanPark,
+    destination: PLACES.ximending,
     latestArrival: '07:40',
     maxWaitMin: 12,
-    maxWalkMin: 6,
+    maxWalkMin: 15,
     maxDetourMin: 15,
     luggageCount: 2,
     accessibility: false,
@@ -143,12 +192,12 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Yang',
     title: 'Mr.',
     rawText:
-      '新竹火車站上車，清大體育館下車。不想繞太遠，可以走到附近集合。',
-    origin: PLACES.hsinchuStation,
-    destination: PLACES.nthuGym,
+      '國立臺北教育大學上車，臺北車站下車。不想繞太遠，可以走到附近集合。',
+    origin: PLACES.ntue,
+    destination: PLACES.taipeiStation,
     latestArrival: '07:50',
     maxWaitMin: 8,
-    maxWalkMin: 10,
+    maxWalkMin: 15,
     maxDetourMin: 10,
     luggageCount: 0,
     accessibility: false,
@@ -198,5 +247,45 @@ export function cloneRider(id: RiderId): RiderDemand {
     origin: src.origin ? { ...src.origin } : null,
     destination: src.destination ? { ...src.destination } : null,
     privateFloor: { ...src.privateFloor },
+  }
+}
+
+// 測試用的新竹走廊人設：需求跟 demo 人設一樣，但上下車點、步行上限、備註是舊的新竹版本。
+// 引擎與伺服器的情境測試（牆、pitch、成團）是照這組固定的位置調的，
+// 所以改 demo 地點時，這些測試不會跟著變。
+const HSINCHU_TRIPS: Record<RiderId, Pick<RiderDemand, 'origin' | 'destination' | 'maxWalkMin' | 'rawText'>> = {
+  A: {
+    origin: PLACES.hsinchuStation,
+    destination: PLACES.nthuGym,
+    maxWalkMin: 8,
+    rawText: '新竹火車站上車，清大體育館下車。21:40 前要到。可以多付一點，但最多等 10 分鐘。',
+  },
+  B: {
+    origin: PLACES.hsinchuBeida,
+    destination: PLACES.nthuLibrary,
+    maxWalkMin: 10,
+    rawText: '北大路市場上車，清大圖書館下車。時間彈性，想要便宜一點，最多可以等 15 分鐘。',
+  },
+  C: {
+    origin: PLACES.hsinchuDongmen,
+    destination: PLACES.nthuMainGate,
+    maxWalkMin: 6,
+    rawText: '東門城上車，清大正門下車。我有兩個大行李箱，需要後車廂。',
+  },
+  D: {
+    origin: PLACES.hsinchuStation,
+    destination: PLACES.nthuGym,
+    maxWalkMin: 10,
+    rawText: '新竹火車站上車，清大體育館下車。不想繞太遠，可以走到附近集合。',
+  },
+}
+
+export function cloneHsinchuRider(id: RiderId): RiderDemand {
+  const trip = HSINCHU_TRIPS[id]
+  return {
+    ...cloneRider(id),
+    ...trip,
+    origin: trip.origin ? { ...trip.origin } : null,
+    destination: trip.destination ? { ...trip.destination } : null,
   }
 }

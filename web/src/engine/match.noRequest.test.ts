@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { judgeThread } from './judgeTheater'
 import { pitchFromDemand, runMatch, usernameForRider, type MatchSeed } from './match'
 import { parseDemand } from './parse'
 import { snapshotRoutePage } from './routePage'
 
-type DemandPatch = Partial<ReturnType<typeof cloneRider>>
+type DemandPatch = Partial<ReturnType<typeof cloneHsinchuRider>>
 
 // 沒有備註、沒有勾選「Pay extra to stay on time」：乘客沒有寫出優先順序。
 const SILENT: DemandPatch = { rawText: '', extraDemand: '', extraPay: false, priority: null }
 
 function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: DemandPatch = {}): MatchSeed {
-  const demand = { ...cloneRider(id), ...patch }
+  const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
     username: usernameForRider(id),
     demand,
@@ -32,23 +32,23 @@ function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: DemandPatch = {}): MatchSeed
 
 describe('優先順序只來自乘客自己填的資料', () => {
   it('沒有備註也沒有勾選時，priority 為 null', () => {
-    expect(parseDemand({ ...cloneRider('A'), ...SILENT }).priority).toBeNull()
+    expect(parseDemand({ ...cloneHsinchuRider('A'), ...SILENT }).priority).toBeNull()
   })
 
   it('勾選 Pay extra to stay on time 時為 time', () => {
-    expect(parseDemand({ ...cloneRider('B'), ...SILENT, extraPay: true }).priority).toBe('time')
+    expect(parseDemand({ ...cloneHsinchuRider('B'), ...SILENT, extraPay: true }).priority).toBe('time')
   })
 
   it('備註寫「想省時間」時為 time，不是 price', () => {
-    expect(parseDemand({ ...cloneRider('B'), ...SILENT, rawText: '想省時間' }).priority).toBe('time')
+    expect(parseDemand({ ...cloneHsinchuRider('B'), ...SILENT, rawText: '想省時間' }).priority).toBe('time')
   })
 
   it('備註寫「便宜一點」時為 price', () => {
-    expect(parseDemand({ ...cloneRider('A'), ...SILENT, rawText: '便宜一點' }).priority).toBe('price')
+    expect(parseDemand({ ...cloneHsinchuRider('A'), ...SILENT, rawText: '便宜一點' }).priority).toBe('price')
   })
 
   it('沒有優先順序時沒有 pitch', () => {
-    expect(pitchFromDemand({ ...cloneRider('C'), ...SILENT })).toBeNull()
+    expect(pitchFromDemand({ ...cloneHsinchuRider('C'), ...SILENT })).toBeNull()
   })
 })
 

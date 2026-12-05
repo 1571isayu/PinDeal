@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../src/data.ts'
+import { cloneHsinchuRider } from '../src/data.ts'
 import { runMatch, usernameForRider, type MatchRecord } from '../src/engine/match.ts'
 import { snapshotRoutePage } from '../src/engine/routePage.ts'
 import { peerName, riderView } from './riderView.ts'
 
 function seed(id: 'A' | 'B' | 'C' | 'D') {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username: usernameForRider(id),
     demand,

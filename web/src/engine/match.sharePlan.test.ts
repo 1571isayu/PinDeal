@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { runMatch, USERNAME_TO_RIDER, usernameForRider, type MatchSeed } from './match'
 import { snapshotRoutePage } from './routePage'
 import { planShareRoute } from './shareRoute'
 
-function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneRider>> = {}): MatchSeed {
-  const demand = { ...cloneRider(id), ...patch }
+function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneHsinchuRider>> = {}): MatchSeed {
+  const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
     username: usernameForRider(id),
     demand,

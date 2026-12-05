@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cloneRider } from '../src/data.ts'
+import { cloneHsinchuRider } from '../src/data.ts'
 import { usernameForRider, runMatch } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
@@ -22,7 +22,7 @@ function pageFromDemand(demand: RiderDemand) {
 }
 
 function joinBody(id: RiderId): MatchJoinBody {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return { username: usernameForRider(id), demand, routePage: pageFromDemand(demand) }
 }
 
@@ -64,8 +64,8 @@ describe('matchStore 滿員與再加入', () => {
     const four = runMatch(
       (['A', 'B', 'C', 'D'] as const).map((id) => ({
         username: usernameForRider(id),
-        demand: cloneRider(id),
-        routePage: pageFromDemand(cloneRider(id)),
+        demand: cloneHsinchuRider(id),
+        routePage: pageFromDemand(cloneHsinchuRider(id)),
       })),
     )
     seedMatch(store, (four))

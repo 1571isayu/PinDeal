@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { runMatch, usernameForRider, type MatchSeed } from './match'
 import { snapshotRoutePage } from './routePage'
 import { judgeThread, type JudgeBlock } from './judgeTheater'
 
 function seedFrom(id: 'A' | 'B' | 'C' | 'D'): MatchSeed {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username: usernameForRider(id),
     demand,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cloneRider } from '../src/data.ts'
+import { cloneHsinchuRider } from '../src/data.ts'
 import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderId } from '../src/types.ts'
@@ -17,7 +17,7 @@ import {
 const T0 = Date.parse('2026-12-03T00:00:00.000Z')
 
 function joinBody(id: RiderId, username = usernameForRider(id)): MatchJoinBody {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username,
     demand,

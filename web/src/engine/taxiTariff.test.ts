@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import {
   DEMO_CRUISE_KMH,
   delaySecFromTrip,
@@ -65,7 +65,7 @@ describe('hsinchuMeter', () => {
 
 describe('soloFareFromDemand', () => {
   it('Yu 預設新竹起迄不是 420', () => {
-    const fare = soloFareFromDemand(cloneRider('A'))
+    const fare = soloFareFromDemand(cloneHsinchuRider('A'))
     expect(fare).not.toBe(420)
     expect(fare).toBeGreaterThan(0)
   })

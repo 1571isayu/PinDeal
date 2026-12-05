@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { placesOf } from './components/RequirePlaces'
-import { blankDemand, cloneRider, PLACES } from './data'
+import { blankDemand, cloneHsinchuRider, cloneRider, PLACES } from './data'
 import { runMatch, usernameForRider, type MatchSeed } from './engine/match'
 import { parseDemand } from './engine/parse'
 import { snapshotRoutePage } from './engine/routePage'
@@ -39,7 +39,7 @@ describe('上下車點存完整地點', () => {
   })
 
   it('demo 人設的地點就是 data.ts 的地點', () => {
-    expect(cloneRider('A').origin).toEqual(PLACES.hsinchuStation)
+    expect(cloneRider('A').origin).toEqual(PLACES.ntue)
   })
 })
 
@@ -65,7 +65,7 @@ function seedWith(id: 'A' | 'B', demand: RiderDemand): MatchSeed {
 describe('搜尋到的地點可以成團', () => {
   it('一人用搜尋到的地點，一人用 demo 人設，可以共乘', () => {
     const searched = { ...blankDemand('mia_01'), origin: searchedPickup, destination: searchedDropoff, maxWalkMin: 8 }
-    const demo = { ...cloneRider('A'), maxWalkMin: 8 }
+    const demo = { ...cloneHsinchuRider('A'), maxWalkMin: 8 }
     const record = runMatch([seedWith('A', searched), seedWith('B', demo)])
     expect(record.status).toBe('settled')
     expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)

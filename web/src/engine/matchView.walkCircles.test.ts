@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { riderCircles } from './corridor'
 import type { MatchRecord } from './match'
 import { ownWalkCircles } from './matchView'
 
-const you = cloneRider('A')
+const you = cloneHsinchuRider('A')
 const fromYou = riderCircles(you.origin!, you.destination!, you.maxWalkMin)
 
 describe('ownWalkCircles', () => {

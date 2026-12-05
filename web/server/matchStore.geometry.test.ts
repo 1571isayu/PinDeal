@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cloneRider, PLACES } from '../src/data.ts'
+import { cloneHsinchuRider, PLACES } from '../src/data.ts'
 import { commonMeetPoint, groupHasCommonIntersection, type Circle } from '../src/engine/corridor.ts'
 import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
@@ -27,7 +27,7 @@ function pageFrom(
 }
 
 function joinAt(id: RiderId, pickup: Place, dropoff: Place, maxWalkMin = 8): MatchJoinBody {
-  const demand = { ...cloneRider(id), maxWalkMin }
+  const demand = { ...cloneHsinchuRider(id), maxWalkMin }
   return {
     username: usernameForRider(id),
     demand,
@@ -36,7 +36,7 @@ function joinAt(id: RiderId, pickup: Place, dropoff: Place, maxWalkMin = 8): Mat
 }
 
 function corridorJoin(id: RiderId): MatchJoinBody {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username: usernameForRider(id),
     demand,

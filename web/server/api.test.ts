@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cloneRider } from '../src/data.ts'
+import { cloneHsinchuRider } from '../src/data.ts'
 import { usernameForRider, type MatchRecord } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderId } from '../src/types.ts'
@@ -37,7 +37,7 @@ function post(url: string, body: unknown): Promise<Response> {
 }
 
 function joinBody(id: RiderId): MatchJoinBody {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username: usernameForRider(id),
     demand,

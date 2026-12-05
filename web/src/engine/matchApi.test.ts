@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { fetchJudgeMatch,
   fetchMatch, joinErrorCopy, joinErrorMessage, MATCH_POLL_MS, postMatchJoin } from './matchApi'
 import { snapshotRoutePage } from './routePage'
 
 function joinBody() {
-  const demand = cloneRider('A')
+  const demand = cloneHsinchuRider('A')
   return {
     username: 'Yu' as const,
     demand,

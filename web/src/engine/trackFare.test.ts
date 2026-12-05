@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import type { MatchRecord } from './match'
 import { ownFare, payView, trackFare } from './matchView'
 import { soloFareFromDemand } from './taxiTariff'
 
-const yuSolo = soloFareFromDemand(cloneRider('A'))
+const yuSolo = soloFareFromDemand(cloneHsinchuRider('A'))
 
 const settled = {
   id: 'current',

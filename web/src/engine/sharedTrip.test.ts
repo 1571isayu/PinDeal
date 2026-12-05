@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import type { RiderId } from '../types'
 import { snapshotRoutePage, type RoutePageSnapshot } from './routePage'
 import { planShareRoute } from './shareRoute'
@@ -9,7 +9,7 @@ import { soloMeter } from './taxiTariff'
 const twTime = (hour: number) => Date.UTC(2026, 11, 4, hour - 8)
 
 function pageOf(id: 'A' | 'B' | 'C' | 'D', km = 2.4, min = 12): RoutePageSnapshot {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return snapshotRoutePage({
     pickup: demand.origin!,
     dropoff: demand.destination!,

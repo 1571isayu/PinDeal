@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import {
   hitsWall,
   runMatch,
@@ -132,8 +132,8 @@ describe('v2WithinWalls 差額依比例分回', () => {
   })
 })
 
-function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneRider>> = {}): MatchSeed {
-  const demand = { ...cloneRider(id), ...patch }
+function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneHsinchuRider>> = {}): MatchSeed {
+  const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
     username: usernameForRider(id),
     demand,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { groupHasCommonIntersection, haversineKm } from './corridor'
 import { hitsWall, runMatch, splitBySolo, usernameForRider, type MatchSeed } from './match'
 import { snapshotRoutePage } from './routePage'
@@ -15,7 +15,7 @@ function corridorSeed(
   extraTimeMin: number,
   maxWalkMin: number,
 ): MatchSeed {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return {
     username: usernameForRider(id),
     demand,
@@ -99,8 +99,8 @@ describe('hsinchu corridor fares', () => {
     const chiangKm = haversineKm(chiangP, chiangD)
     const yuMin = Math.max(1, Math.round((yuKm / 28) * 60))
     const chiangMin = Math.max(1, Math.round((chiangKm / 28) * 60))
-    const yu = cloneRider('A')
-    const chiang = cloneRider('C')
+    const yu = cloneHsinchuRider('A')
+    const chiang = cloneHsinchuRider('C')
     const record = runMatch([
       {
         username: 'Yu',

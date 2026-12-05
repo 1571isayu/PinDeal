@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cloneRider } from '../src/data.ts'
+import { cloneHsinchuRider } from '../src/data.ts'
 import { usernameForRider, runMatch } from '../src/engine/match.ts'
 import { isMatchReady } from '../src/engine/matchView.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
@@ -37,14 +37,14 @@ function pageFromDemand(
 
 function joinBody(
   id: RiderId,
-  routePage = pageFromDemand(cloneRider(id)),
+  routePage = pageFromDemand(cloneHsinchuRider(id)),
 ): MatchJoinBody {
-  const demand = cloneRider(id)
+  const demand = cloneHsinchuRider(id)
   return { username: usernameForRider(id), demand, routePage }
 }
 
 function farJoin(id: RiderId): MatchJoinBody {
-  const demand = { ...cloneRider(id), maxWalkMin: 8 }
+  const demand = { ...cloneHsinchuRider(id), maxWalkMin: 8 }
   return {
     username: usernameForRider(id),
     demand,
@@ -118,8 +118,8 @@ describe('matchStore', () => {
           {
             username: 'Yu',
             riderId: 'A',
-            demand: cloneRider('A'),
-            routePage: pageFromDemand(cloneRider('A')),
+            demand: cloneHsinchuRider('A'),
+            routePage: pageFromDemand(cloneHsinchuRider('A')),
             v1: { walkMin: 0, rideMin: 0, fare: 0, soloFare: 0, soloRideMin: 0, accessible: true, luggageOk: true },
             finalFare: 0,
           },
@@ -130,7 +130,7 @@ describe('matchStore', () => {
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(1)
     expect(record.joins[0]?.username).toBe('Yu')
-    expect(record.joins[0]?.routePage.originCircle).toEqual(pageFromDemand(cloneRider('A')).originCircle)
+    expect(record.joins[0]?.routePage.originCircle).toEqual(pageFromDemand(cloneHsinchuRider('A')).originCircle)
     expect(record.riders).toEqual([])
     expect(record.sharePlan).toBeNull()
     expect(record.lastJoinAt).toEqual(expect.any(String))
@@ -182,8 +182,8 @@ describe('matchStore', () => {
     const four = runMatch(
       (['A', 'B', 'C', 'D'] as const).map((id) => ({
         username: usernameForRider(id),
-        demand: cloneRider(id),
-        routePage: pageFromDemand(cloneRider(id)),
+        demand: cloneHsinchuRider(id),
+        routePage: pageFromDemand(cloneHsinchuRider(id)),
       })), DAY_MS)
     seedMatch(store, (four))
     const again = joinBody('A')
@@ -199,8 +199,8 @@ describe('matchStore', () => {
 
   it('已 settled 再 join 開新團，只帶這一筆', async () => {
     const settled = runMatch([
-      { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
-      { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
+      { username: 'Yu', demand: cloneHsinchuRider('A'), routePage: pageFromDemand(cloneHsinchuRider('A')) },
+      { username: 'Lin', demand: cloneHsinchuRider('B'), routePage: pageFromDemand(cloneHsinchuRider('B')) },
     ], DAY_MS)
     seedMatch(store, (settled))
     expect(readMatch(store).status).toBe('settled')
@@ -226,8 +226,8 @@ describe('matchStore', () => {
     const engine = runMatch(
       (['A', 'B', 'C', 'D'] as const).map((id) => ({
         username: usernameForRider(id),
-        demand: cloneRider(id),
-        routePage: pageFromDemand(cloneRider(id)),
+        demand: cloneHsinchuRider(id),
+        routePage: pageFromDemand(cloneHsinchuRider(id)),
       })), DAY_MS)
     const fourth = await joinMatch(store, joinBody('D'), { nowMs: T0 + 3000 })
     expect(fourth.status).toBe(engine.status)
@@ -253,8 +253,8 @@ describe('matchStore', () => {
     const engine = runMatch(
       (['A', 'B', 'C', 'D'] as const).map((id) => ({
         username: usernameForRider(id),
-        demand: cloneRider(id),
-        routePage: pageFromDemand(cloneRider(id)),
+        demand: cloneHsinchuRider(id),
+        routePage: pageFromDemand(cloneHsinchuRider(id)),
       })), DAY_MS)
     const rewriteTheaters: TheaterRewriter = async (_apiKey, riders) => {
       expect(riders[0]?.userPrompt).toContain(`fare=${engine.riders[0]?.finalFare}`)
@@ -312,7 +312,7 @@ describe('matchStore', () => {
   it('t=0 join Yu，t=5000 flush 成一人 solo，可進 Pay', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     const solo = runMatch([
-      { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
+      { username: 'Yu', demand: cloneHsinchuRider('A'), routePage: pageFromDemand(cloneHsinchuRider('A')) },
     ], DAY_MS)
     const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
@@ -327,8 +327,8 @@ describe('matchStore', () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
     const engine = runMatch([
-      { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
-      { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
+      { username: 'Yu', demand: cloneHsinchuRider('A'), routePage: pageFromDemand(cloneHsinchuRider('A')) },
+      { username: 'Lin', demand: cloneHsinchuRider('B'), routePage: pageFromDemand(cloneHsinchuRider('B')) },
     ], DAY_MS)
     const stillOpen = await flushHold(store, { nowMs: T0 + 1000 + 4_999 })
     expect(stillOpen.status).toBe('collecting')
@@ -369,7 +369,7 @@ describe('matchStore', () => {
       lat: 24.7916987,
       lng: 120.9924295,
     }
-    const demand = { ...cloneRider('D'), destination: osmDrop }
+    const demand = { ...cloneHsinchuRider('D'), destination: osmDrop }
     seedMatch(store, ({
         id: 'current',
         status: 'collecting',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import { projectOntoSegment } from './corridor'
 import { MATCH_POLL_MS } from './matchApi'
 import {
@@ -13,8 +13,8 @@ import {
 import { snapshotRoutePage } from './routePage'
 import { JUDGE_POLL_MS, judgeThread, type JudgeBlock } from './judgeTheater'
 
-function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneRider>> = {}): MatchSeed {
-  const demand = { ...cloneRider(id), ...patch }
+function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneHsinchuRider>> = {}): MatchSeed {
+  const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
     username: usernameForRider(id),
     demand,

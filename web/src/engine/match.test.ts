@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from '../data'
+import { cloneHsinchuRider } from '../data'
 import {
   adoptVersion,
   hitsWall,
@@ -35,8 +35,8 @@ const insideWalls: WallInput = {
   luggageCount: 1,
 }
 
-function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneRider>> = {}): MatchSeed {
-  const demand = { ...cloneRider(id), ...patch }
+function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneHsinchuRider>> = {}): MatchSeed {
+  const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
     username: usernameForRider(id),
     demand,
@@ -140,10 +140,10 @@ describe('splitBySolo', () => {
 
 describe('pitchFromDemand', () => {
   it('依 priority 選軸', () => {
-    expect(pitchFromDemand(cloneRider('A'))).toMatchObject({ axis: 'ontime', give: 'fare' })
-    expect(pitchFromDemand(cloneRider('B'))).toMatchObject({ axis: 'fare', give: 'walk' })
-    expect(pitchFromDemand(cloneRider('C'))).toMatchObject({ axis: 'walk', give: 'fare' })
-    expect(pitchFromDemand(cloneRider('D'))).toMatchObject({ axis: 'ride', give: 'fare' })
+    expect(pitchFromDemand(cloneHsinchuRider('A'))).toMatchObject({ axis: 'ontime', give: 'fare' })
+    expect(pitchFromDemand(cloneHsinchuRider('B'))).toMatchObject({ axis: 'fare', give: 'walk' })
+    expect(pitchFromDemand(cloneHsinchuRider('C'))).toMatchObject({ axis: 'walk', give: 'fare' })
+    expect(pitchFromDemand(cloneHsinchuRider('D'))).toMatchObject({ axis: 'ride', give: 'fare' })
   })
 })
 

@@ -10,13 +10,13 @@ import type { LatLng, Place } from '../types'
 
 type MapPinPickerProps = {
   field: 'origin' | 'destination'
-  // 打開時地圖的中心：目前選的點，沒有就用新竹火車站附近。
+  // 打開時地圖的中心：目前選的點，沒有就用臺北車站附近。
   start: LatLng | null
   onConfirm: (place: Place) => void
   onClose: () => void
 }
 
-const DEFAULT_CENTER: LatLng = { lat: 24.8018, lng: 120.9717 }
+const DEFAULT_CENTER: LatLng = { lat: 25.0478, lng: 121.517 }
 // 停止拖動後等一下才查地址，避免一直送出查詢（Nominatim 限制每秒 1 次）。
 const LOOKUP_DELAY_MS = 600
 

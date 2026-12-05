@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { blankDemand, cloneRider } from '../src/data.ts'
+import { blankDemand, cloneHsinchuRider } from '../src/data.ts'
 import { HOLD_MAX_WAIT_MS } from '../src/engine/hold.ts'
 import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
@@ -39,12 +39,12 @@ function bodyFrom(username: string, demand: RiderDemand): MatchJoinBody {
 
 // demo 帳號（用 demo 的等法）。
 function demoJoin(id: RiderId): MatchJoinBody {
-  return bodyFrom(usernameForRider(id), cloneRider(id))
+  return bodyFrom(usernameForRider(id), cloneHsinchuRider(id))
 }
 
 // 一般帳號：用 demo 人設的地點，但帳號不是 demo（用真實的等法）。
 function realJoin(username: string, id: RiderId): MatchJoinBody {
-  return bodyFrom(username, { ...blankDemand(username), ...cloneRider(id), name: username })
+  return bodyFrom(username, { ...blankDemand(username), ...cloneHsinchuRider(id), name: username })
 }
 
 let store: MatchStore
