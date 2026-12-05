@@ -158,6 +158,15 @@ describe('createApi 配對流程', () => {
     expect(record.joins.map((join) => join.username)).toEqual(['Lin'])
   })
 
+  it('步行圈由伺服器重算：要輪椅位的人送來步行 10 分，仍記成 0', async () => {
+    const body = joinBody('A')
+    body.routePage = { ...body.routePage, accessible: true, maxWalkMin: 10 }
+    const res = await postAuth('/api/match/join', body, await tokenFor('Yu'))
+    const record = (await res.json()) as MatchRecord
+    expect(record.joins[0]?.routePage.maxWalkMin).toBe(0)
+    expect(record.joins[0]?.routePage.originCircle.radiusKm).toBe(0)
+  })
+
   it('新註冊的帳號可以跟 demo 帳號同一團', async () => {
     const reg = await post('/api/register', { username: 'mia_01', password: 'secret123' })
     const miaToken = ((await reg.json()) as { token: string }).token

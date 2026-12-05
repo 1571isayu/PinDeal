@@ -13,7 +13,7 @@ import { Screen } from '../components/Shell'
 import { fetchDrivingRoute, straightRoute, type DrivingRoute } from '../directions'
 import { riderCircles } from '../engine/corridor'
 import { usernameForRider } from '../engine/match'
-import { snapshotRoutePage } from '../engine/routePage'
+import { snapshotRoutePage, walkLimitOf } from '../engine/routePage'
 import { placesOf } from '../components/RequirePlaces'
 import { userBookingView } from '../geo'
 import { useTrip } from '../TripContext'
@@ -61,9 +61,10 @@ export function DetailsScreen() {
 
   const patch = (partial: Partial<RiderDemand>) => setYou({ ...you, ...partial })
   const sharedCap = drive.durationMin + you.maxDetourMin
+  const walkMin = walkLimitOf(you.accessibility, you.maxWalkMin)
   const walkCircles = useMemo(
-    () => riderCircles(origin, destination, you.maxWalkMin),
-    [destination, origin, you.maxWalkMin],
+    () => riderCircles(origin, destination, walkMin),
+    [destination, origin, walkMin],
   )
   const notes = you.rawText.slice(0, NOTES_MAX)
 
@@ -163,15 +164,21 @@ export function DetailsScreen() {
               <span className="route-pref-top">
                 <img src={walkIcon} alt="" />
                 Max walk time
-                <b>{you.maxWalkMin} min</b>
+                <b>{walkMin} min</b>
               </span>
               <input
                 type="range"
                 min={0}
                 max={20}
-                value={you.maxWalkMin}
+                value={walkMin}
+                disabled={you.accessibility}
                 onChange={(event) => patch({ maxWalkMin: Number(event.target.value) })}
               />
+              {you.accessibility ? (
+                <small className="route-pref-note">Wheelchair riders are picked up and dropped off at the door.</small>
+              ) : (
+                <small className="route-pref-note">A short walk to the shared route keeps detours short.</small>
+              )}
             </label>
 
             <label className="route-pref">

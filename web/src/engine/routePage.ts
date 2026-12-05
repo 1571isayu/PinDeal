@@ -23,6 +23,10 @@ export type MatchJoinBody = {
   routePage: RoutePageSnapshot
 }
 
+export function walkLimitOf(accessible: boolean, maxWalkMin: number): number {
+  return accessible ? 0 : maxWalkMin
+}
+
 export function snapshotRoutePage(input: {
   pickup: Place
   dropoff: Place
@@ -35,7 +39,9 @@ export function snapshotRoutePage(input: {
   extraPay: boolean
   notes: string
 }): RoutePageSnapshot {
-  const circles = riderCircles(input.pickup, input.dropoff, input.maxWalkMin)
+  // 要輪椅位的人在門口上下車：步行上限一律 0（參考 Via 的 ADA rider）。
+  const maxWalkMin = walkLimitOf(input.accessible, input.maxWalkMin)
+  const circles = riderCircles(input.pickup, input.dropoff, maxWalkMin)
   return {
     pickup: input.pickup,
     dropoff: input.dropoff,
@@ -43,7 +49,7 @@ export function snapshotRoutePage(input: {
     soloDistanceKm: input.soloDistanceKm,
     extraTimeMin: input.extraTimeMin,
     sharedCapMin: input.soloDurationMin + input.extraTimeMin,
-    maxWalkMin: input.maxWalkMin,
+    maxWalkMin,
     bags: input.bags,
     accessible: input.accessible,
     extraPay: input.extraPay,

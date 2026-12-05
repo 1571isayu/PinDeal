@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
-import type { MatchJoinBody } from '../src/engine/routePage.ts'
+import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import {
   emptyMatch,
   flushHold,
@@ -169,7 +169,8 @@ export function createApi(options: ApiOptions): ApiHandler {
       void (async () => {
         try {
           const payload = JSON.parse((await readBody(req)) || '{}') as MatchJoinBody
-          const body = { ...payload, username: user.username }
+          // 步行圈與共乘上限由伺服器重算，不信任前端送來的值（例如要輪椅位的人步行一律 0）。
+          const body = { ...payload, username: user.username, routePage: snapshotRoutePage(payload.routePage) }
           const record = await joinMatch(matches, body, { apiKey })
           // 加入成功才記住這次的設定。demo 帳號不記。
           if (!user.isDemo) {
