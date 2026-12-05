@@ -11,6 +11,7 @@ import { clearSessionUsername, fetchMe, logoutOnServer, readSessionRiderId, read
 import { blankDemand, cloneRider } from './data'
 import { usernameForRider, type MatchRecord } from './engine/match'
 import { type JoinMatchResult, postMatchJoin } from './engine/matchApi'
+import type { Lang } from './i18n'
 import { keepOwnMatch } from './engine/matchView'
 import type { MatchJoinBody } from './engine/routePage'
 import { demandFromLastSetup, initialDemand } from './setup'
@@ -21,7 +22,7 @@ type TripContextValue = {
   match: MatchRecord | null
   savedSlots: SavedSlot[]
   recents: Place[]
-  joinCurrentMatch: (body: MatchJoinBody) => Promise<JoinMatchResult>
+  joinCurrentMatch: (body: MatchJoinBody, lang?: Lang) => Promise<JoinMatchResult>
   absorbMatch: (record: MatchRecord) => void
   resetTrip: () => void
   logout: () => void
@@ -61,8 +62,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
     return readSessionUsername() ?? usernameForRider(you.id)
   }, [you.id])
 
-  const joinCurrentMatch = useCallback(async (body: MatchJoinBody) => {
-    const result = await postMatchJoin(body)
+  const joinCurrentMatch = useCallback(async (body: MatchJoinBody, lang: Lang = 'en') => {
+    const result = await postMatchJoin(body, lang)
     if (result.ok) setMatch(result.record)
     return result
   }, [])

@@ -1,3 +1,5 @@
+import { pick, type Lang } from '../lang'
+import { buildTheater } from './theater'
 import type { Place } from '../types'
 import { riderCircles, type Circle } from './corridor'
 import type { MatchRecord, MatchRider, Username } from './match'
@@ -47,8 +49,22 @@ export function canSkipToPay(record: MatchRecord | null, username: Username): bo
   return isMatchReady(record, username)
 }
 
-export function ownTheater(record: MatchRecord, username: Username): string[] {
-  return ownRider(record, username)?.theater ?? []
+// 英文：伺服器存的對話（可能經過 LLM 改寫）。中文：用自己的結果照範本產生。
+export function ownTheater(record: MatchRecord, username: Username, lang: Lang = 'en'): string[] {
+  const me = ownRider(record, username)
+  if (!me) return []
+  if (lang === 'en') return me.theater
+  return buildTheater(
+    {
+      username: me.username,
+      pitch: me.pitch,
+      outcome: me.outcome,
+      finalWalkMin: me.finalWalkMin,
+      finalRideMin: me.finalRideMin,
+      finalFare: me.finalFare,
+    },
+    lang,
+  )
 }
 
 export function sharePaxCount(record: MatchRecord): number {
@@ -61,13 +77,15 @@ export function ownFare(record: MatchRecord, username: Username): number | null 
 }
 
 // 車種寫在方案裡：要輪椅位的團（或自己搭的人）叫無障礙計程車。
-export function planCopy(outcome: MatchRider['outcome'], vehicle: VehicleId = 'standard'): string {
-  const taxi = vehicle === 'accessible' ? 'wheelchair accessible taxi' : 'taxi'
+export function planCopy(outcome: MatchRider['outcome'], vehicle: VehicleId = 'standard', lang: Lang = 'en'): string {
+  const accessible = vehicle === 'accessible'
+  const taxi = accessible ? 'wheelchair accessible taxi' : 'taxi'
+  const taxiZh = accessible ? '無障礙計程車' : '計程車'
   switch (outcome) {
     case 'share':
-      return `Shared ${taxi} plan. Meter split after pickup.`
+      return pick(lang, `Shared ${taxi} plan. Meter split after pickup.`, `共乘${taxiZh}方案，上車後一起跳表分帳。`)
     case 'solo':
-      return `Solo ${taxi}`
+      return pick(lang, `Solo ${taxi}`, `自己搭${taxiZh}`)
     default: {
       const _exhaustive: never = outcome
       return _exhaustive
@@ -75,12 +93,12 @@ export function planCopy(outcome: MatchRider['outcome'], vehicle: VehicleId = 's
   }
 }
 
-export function payTitle(outcome: MatchRider['outcome']): string {
+export function payTitle(outcome: MatchRider['outcome'], lang: Lang = 'en'): string {
   switch (outcome) {
     case 'share':
-      return 'Negotiation result'
+      return pick(lang, 'Negotiation result', '協商結果')
     case 'solo':
-      return 'Solo taxi'
+      return pick(lang, 'Solo taxi', '自己搭')
     default: {
       const _exhaustive: never = outcome
       return _exhaustive
@@ -88,13 +106,13 @@ export function payTitle(outcome: MatchRider['outcome']): string {
   }
 }
 
-export function payView(record: MatchRecord, username: Username): PayView | null {
+export function payView(record: MatchRecord, username: Username, lang: Lang = 'en'): PayView | null {
   if (!isMatchReady(record, username)) return null
   const me = ownRider(record, username)
   if (!me) return null
   return {
-    title: payTitle(me.outcome),
-    plan: planCopy(me.outcome, vehicleOf(record, me)),
+    title: payTitle(me.outcome, lang),
+    plan: planCopy(me.outcome, vehicleOf(record, me), lang),
     shareCount: sharePaxCount(record),
     fare: me.finalFare,
   }

@@ -6,6 +6,7 @@ import walkIcon from '../assets/icon-pref-walk.png'
 import walletMark from '../assets/wallet.png'
 import { readSessionUsername } from '../auth'
 import { Screen } from '../components/Shell'
+import { useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 
 const WALK_MAX = 15
@@ -43,13 +44,14 @@ function PrefSwitch({
 
 export function PrefsScreen() {
   const { you, setYou } = useTrip()
+  const tr = useTr()
   const walkMin = Math.min(WALK_MAX, you.maxWalkMin)
 
   return (
     <Screen withTabs>
       <div className="page-pad prefs-page">
-        <h2 className="prefs-title">Preferences</h2>
-        <p className="prefs-lead">Set your ride preferences for a better experience.</p>
+        <h2 className="prefs-title">{tr('Preferences', '偏好設定')}</h2>
+        <p className="prefs-lead">{tr('Set your ride preferences for a better experience.', '設定你的乘車偏好。')}</p>
 
         <article className="pref-card">
           <div className="pref-row">
@@ -57,11 +59,11 @@ export function PrefsScreen() {
               <PrefIcon kind="time" />
             </span>
             <div className="pref-copy">
-              <h3>Pay extra to stay on time</h3>
-              <p>Get matched with riders who are more likely to arrive on time.</p>
+              <h3>{tr('Pay extra to stay on time', '願意多付錢準時到')}</h3>
+              <p>{tr('Get matched with riders who are more likely to arrive on time.', '優先配對比較能準時到的共乘。')}</p>
             </div>
             <PrefSwitch
-              label="Pay extra to stay on time"
+              label={tr('Pay extra to stay on time', '願意多付錢準時到')}
               on={you.extraPay}
               onToggle={() => setYou({ ...you, extraPay: !you.extraPay })}
             />
@@ -74,11 +76,11 @@ export function PrefsScreen() {
               <PrefIcon kind="access" />
             </span>
             <div className="pref-copy">
-              <h3>Accessible vehicle</h3>
-              <p>Prefer rides with wheelchair accessible vehicles.</p>
+              <h3>{tr('Accessible vehicle', '無障礙車')}</h3>
+              <p>{tr('Prefer rides with wheelchair accessible vehicles.', '需要可以載輪椅的車。')}</p>
             </div>
             <PrefSwitch
-              label="Accessible vehicle"
+              label={tr('Accessible vehicle', '無障礙車')}
               on={you.accessibility}
               onToggle={() => setYou({ ...you, accessibility: !you.accessibility })}
             />
@@ -91,9 +93,11 @@ export function PrefsScreen() {
               <PrefIcon kind="walk" />
             </span>
             <div className="pref-copy">
-              <h3>Max walking time</h3>
+              <h3>{tr('Max walking time', '最多走路時間')}</h3>
             </div>
-            <strong className="pref-walk-val">{walkMin} min</strong>
+            <strong className="pref-walk-val">
+              {walkMin} {tr('min', '分鐘')}
+            </strong>
           </div>
           <label className="pref-slider">
             <input
@@ -104,11 +108,16 @@ export function PrefsScreen() {
               onChange={(event) => setYou({ ...you, maxWalkMin: Number(event.target.value) })}
             />
             <span className="pref-slider-ends">
-              <span>0 min</span>
-              <span>15 min</span>
+              <span>0 {tr('min', '分鐘')}</span>
+              <span>15 {tr('min', '分鐘')}</span>
             </span>
           </label>
-          <p className="pref-note">These prefs fill the next trip form. Other riders never see them.</p>
+          <p className="pref-note">
+            {tr(
+              'These prefs fill the next trip form. Other riders never see them.',
+              '這些設定會帶入下一次的行程，其他乘客看不到。',
+            )}
+          </p>
         </article>
       </div>
     </Screen>
@@ -116,22 +125,23 @@ export function PrefsScreen() {
 }
 
 export function WalletScreen() {
+  const tr = useTr()
   return (
     <Screen withTabs>
       <div className="page-pad wallet-page">
         <header className="wallet-head">
           <div>
-            <h2 className="wallet-title">Wallet</h2>
-            <p className="wallet-lead">Your ride credits and payment details.</p>
+            <h2 className="wallet-title">{tr('Wallet', '錢包')}</h2>
+            <p className="wallet-lead">{tr('Your ride credits and payment details.', '你的乘車金與付款方式。')}</p>
           </div>
           <img className="wallet-mark" src={walletMark} alt="" />
         </header>
 
         <article className="wallet-credit">
           <div>
-            <p className="wallet-credit-kicker">Ride credit</p>
+            <p className="wallet-credit-kicker">{tr('Ride credit', '乘車金')}</p>
             <strong className="wallet-credit-amt">NT$120</strong>
-            <p>Use this toward your share of a split fare.</p>
+            <p>{tr('Use this toward your share of a split fare.', '可以折抵你分到的車資。')}</p>
           </div>
           <span className="wallet-coin" aria-hidden>
             <svg viewBox="0 0 64 64" width="56" height="56">
@@ -158,8 +168,8 @@ export function WalletScreen() {
               </svg>
             </span>
             <div className="wallet-row-copy">
-              <h3>LINE Pay is linked</h3>
-              <p>You can use LINE Pay for payment.</p>
+              <h3>{tr('Test payment is on', '測試付款已開啟')}</h3>
+              <p>{tr('No real charge in this demo.', '這個 demo 不會真的扣款。')}</p>
             </div>
             <span className="wallet-ok" aria-hidden>
               <svg viewBox="0 0 24 24" width="22" height="22">
@@ -189,8 +199,8 @@ export function WalletScreen() {
               </svg>
             </span>
             <div className="wallet-row-copy">
-              <h3>NT$40 cancel fee</h3>
-              <p>after a trip is confirmed.</p>
+              <h3>{tr('NT$40 cancel fee', 'NT$40 取消費')}</h3>
+              <p>{tr('after 3 min from dispatch, or no-show.', '派車超過 3 分鐘後取消，或沒有上車。')}</p>
             </div>
             <span className="wallet-chevron" aria-hidden>
               ›
@@ -242,16 +252,21 @@ function AccountRowIcon({ kind }: { kind: 'trip' | 'book' | 'pay' | 'acct' }) {
 export function AccountScreen() {
   const navigate = useNavigate()
   const { logout } = useTrip()
+  const tr = useTr()
   const username = readSessionUsername()
   if (!username) {
     return <Navigate to="/login" replace />
   }
 
   const rows = [
-    { kind: 'trip' as const, title: 'Trip history', detail: 'View your past trips' },
-    { kind: 'book' as const, title: 'My bookings', detail: 'Manage upcoming and past bookings' },
-    { kind: 'pay' as const, title: 'Payments', detail: 'Manage your payment methods' },
-    { kind: 'acct' as const, title: 'Account', detail: 'Profile, settings, and more' },
+    { kind: 'trip' as const, title: tr('Trip history', '搭乘紀錄'), detail: tr('View your past trips', '查看過去的行程') },
+    {
+      kind: 'book' as const,
+      title: tr('My bookings', '我的預約'),
+      detail: tr('Manage upcoming and past bookings', '管理預約'),
+    },
+    { kind: 'pay' as const, title: tr('Payments', '付款'), detail: tr('Manage your payment methods', '管理付款方式') },
+    { kind: 'acct' as const, title: tr('Account', '帳號'), detail: tr('Profile, settings, and more', '個人資料與設定') },
   ]
 
   return (
@@ -260,21 +275,21 @@ export function AccountScreen() {
         <header className="account-head">
           <img className="account-avatar" src={profileIcon} alt="" />
           <div className="account-who">
-            <p className="account-kicker">Member</p>
+            <p className="account-kicker">{tr('Member', '會員')}</p>
             <h2 className="account-name">{username}</h2>
-            <p className="account-thanks">Thanks for being part of PinDeal!</p>
+            <p className="account-thanks">{tr('Thanks for being part of PinDeal!', '謝謝你使用 PinDeal！')}</p>
           </div>
           <button type="button" className="account-edit">
-            Edit profile <span aria-hidden>›</span>
+            {tr('Edit profile', '編輯資料')} <span aria-hidden>›</span>
           </button>
         </header>
 
         <article className="account-member">
           <div className="account-member-top">
             <div>
-              <p className="account-kicker">Share member</p>
-              <h3>Membership never expires</h3>
-              <p>Keep sharing rides for a better tomorrow.</p>
+              <p className="account-kicker">{tr('Share member', '共乘會員')}</p>
+              <h3>{tr('Membership never expires', '會員資格永久有效')}</h3>
+              <p>{tr('Keep sharing rides for a better tomorrow.', '一起共乘，讓明天更好。')}</p>
             </div>
             <span className="account-crown" aria-hidden>
               <svg viewBox="0 0 48 40" width="40" height="34">
@@ -284,8 +299,8 @@ export function AccountScreen() {
             </span>
           </div>
           <div className="account-progress">
-            <span>Upgrade progress</span>
-            <span>0 / 5 trips</span>
+            <span>{tr('Upgrade progress', '升級進度')}</span>
+            <span>{tr('0 / 5 trips', '0 / 5 趟')}</span>
           </div>
           <div className="account-bar" aria-hidden>
             <span />
@@ -327,7 +342,7 @@ export function AccountScreen() {
               strokeLinejoin="round"
             />
           </svg>
-          Log out
+          {tr('Log out', '登出')}
         </button>
       </div>
     </Screen>

@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Screen, StepHeader } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
+import { useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 import type { Place, RiderDemand } from '../types'
 
 export function DemandScreen() {
   const navigate = useNavigate()
   const { you, setYou } = useTrip()
+  const tr = useTr()
   const [picking, setPicking] = useState<'origin' | 'destination' | null>(null)
 
   const origin = you.origin
@@ -26,10 +28,10 @@ export function DemandScreen() {
 
   return (
     <Screen>
-      <StepHeader title="Your trip" onBack={() => navigate('/')} />
+      <StepHeader title={tr('Your trip', '你的行程')} onBack={() => navigate('/')} />
       <div className="scroll">
         <label className="field">
-          <span>Pickup</span>
+          <span>{tr('Pickup', '上車')}</span>
           <button type="button" className="place-btn" onClick={() => setPicking('origin')}>
             {origin ? (
               <>
@@ -37,12 +39,12 @@ export function DemandScreen() {
                 <small>{origin.address}</small>
               </>
             ) : (
-              <span className="place-empty">Choose pickup</span>
+              <span className="place-empty">{tr('Choose pickup', '選擇上車地點')}</span>
             )}
           </button>
         </label>
         <label className="field">
-          <span>Dropoff</span>
+          <span>{tr('Dropoff', '下車')}</span>
           <button type="button" className="place-btn" onClick={() => setPicking('destination')}>
             {destination ? (
               <>
@@ -50,14 +52,14 @@ export function DemandScreen() {
                 <small>{destination.address}</small>
               </>
             ) : (
-              <span className="place-empty">Choose dropoff</span>
+              <span className="place-empty">{tr('Choose dropoff', '選擇下車地點')}</span>
             )}
           </button>
         </label>
       </div>
       <div className="dock">
         <button type="button" className="cta" onClick={goDetails} disabled={!ready}>
-          Confirm
+          {tr('Confirm', '確認')}
         </button>
       </div>
 

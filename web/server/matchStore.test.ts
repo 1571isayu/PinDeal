@@ -7,6 +7,9 @@ import type { RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter, openMatchStore, type MatchStore, readMatchFor } from './matchStore.ts'
 import { seedMatch } from './matchStore.testUtil.ts'
 
+// 固定在台灣白天（14:00），避免夜間加成讓車資隨測試時間改變。
+const DAY_MS = Date.parse('2026-09-20T06:00:00.000Z')
+
 const T0 = Date.parse('2026-09-20T00:00:00.000Z')
 
 function isoAt(ms: number): string {
@@ -181,8 +184,7 @@ describe('matchStore', () => {
         username: usernameForRider(id),
         demand: cloneRider(id),
         routePage: pageFromDemand(cloneRider(id)),
-      })),
-    )
+      })), DAY_MS)
     seedMatch(store, (four))
     const again = joinBody('A')
     again.routePage = { ...again.routePage, notes: 'new dropoff run' }
@@ -199,7 +201,7 @@ describe('matchStore', () => {
     const settled = runMatch([
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
       { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
-    ])
+    ], DAY_MS)
     seedMatch(store, (settled))
     expect(readMatch(store).status).toBe('settled')
     const next = await joinMatch(store, joinBody('C'), { nowMs: T0 })
@@ -226,8 +228,7 @@ describe('matchStore', () => {
         username: usernameForRider(id),
         demand: cloneRider(id),
         routePage: pageFromDemand(cloneRider(id)),
-      })),
-    )
+      })), DAY_MS)
     const fourth = await joinMatch(store, joinBody('D'), { nowMs: T0 + 3000 })
     expect(fourth.status).toBe(engine.status)
     expect(['settled', 'solo']).toContain(fourth.status)
@@ -254,8 +255,7 @@ describe('matchStore', () => {
         username: usernameForRider(id),
         demand: cloneRider(id),
         routePage: pageFromDemand(cloneRider(id)),
-      })),
-    )
+      })), DAY_MS)
     const rewriteTheaters: TheaterRewriter = async (_apiKey, riders) => {
       expect(riders[0]?.userPrompt).toContain(`fare=${engine.riders[0]?.finalFare}`)
       expect(riders[0]?.userPrompt).toContain('Rewrite theater from the adopted offer')
@@ -313,7 +313,7 @@ describe('matchStore', () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     const solo = runMatch([
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
-    ])
+    ], DAY_MS)
     const record = await flushHold(store, { nowMs: T0 + 5_000 })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
@@ -329,7 +329,7 @@ describe('matchStore', () => {
     const engine = runMatch([
       { username: 'Yu', demand: cloneRider('A'), routePage: pageFromDemand(cloneRider('A')) },
       { username: 'Lin', demand: cloneRider('B'), routePage: pageFromDemand(cloneRider('B')) },
-    ])
+    ], DAY_MS)
     const stillOpen = await flushHold(store, { nowMs: T0 + 1000 + 4_999 })
     expect(stillOpen.status).toBe('collecting')
     const record = await flushHold(store, { nowMs: T0 + 6_000 })

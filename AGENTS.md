@@ -3,8 +3,8 @@
 - Keep code simple and direct: no weird wiring or needless abstractions.
 - Include tests from shallow to deep, and split them across files instead of one catch-all test file.
 - Write comments and non-code prose in Traditional Chinese following ASD-STE100; keep identifiers, APIs, and required technical terms in English.
-- Rider-facing UI copy is fully English.
-- Matching may show this rider’s own agent conversation theater in English; hide LLM/structure output, other agents’ talk, others’ fares, structured fields, and the unmatched carpool pool.
+- Rider-facing UI copy is bilingual (English and Traditional Chinese). Write both in place with `const tr = useTr()` → `tr('English', '中文')` (`src/i18n.tsx`); engine copy functions take a `lang` argument (default `'en'`) and use `pick` from `src/lang.ts` (no React, safe for the server). The EN/中 toggle sits in the status bar; the choice is in localStorage `pindeal.lang` (default: browser language). Chinese theater is built from the rider's own result by `buildTheater(..., 'zh')`; English keeps the stored (maybe LLM-rewritten) theater. The judge page stays English.
+- Matching may show this rider’s own agent conversation theater (English or Chinese); hide LLM/structure output, other agents’ talk, others’ fares, structured fields, and the unmatched carpool pool.
 - Riders do not bargain, vote, or pick surplus axes; they set walls before matching and wait for a result.
 - Keep Max-walk sliders and circles at both pickup and dropoff so agents can trade walk; do not switch to door-to-door pickup (that becomes ordinary carpool and removes walk walls).
 - Start with pickup/dropoff only (no map). After confirm, show this rider’s own route plus preferences and Max-walk circles at both ends; other riders appear only after origin and destination are set.

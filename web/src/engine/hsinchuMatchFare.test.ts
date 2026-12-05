@@ -5,6 +5,9 @@ import { hitsWall, runMatch, splitBySolo, usernameForRider, type MatchSeed } fro
 import { snapshotRoutePage } from './routePage'
 import { delaySecFromTrip, hsinchuMeter } from './taxiTariff'
 
+// 固定在台灣白天（14:00），避免夜間加成讓車資隨測試時間改變。
+const DAY_MS = Date.parse('2026-09-20T06:00:00.000Z')
+
 function corridorSeed(
   id: 'A' | 'B',
   km: number,
@@ -48,7 +51,7 @@ describe('hsinchu corridor fares', () => {
     const record = runMatch([
       corridorSeed('A', 3.2, 6, 20, 8),
       corridorSeed('B', 2.6, 5, 18, 10),
-    ])
+    ], DAY_MS)
     const yu = record.riders.find((rider) => rider.username === 'Yu')
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     const yuSolo = hsinchuMeter({
@@ -71,7 +74,7 @@ describe('hsinchu corridor fares', () => {
     const record = runMatch([
       corridorSeed('A', 3.2, 6, 20, 8),
       corridorSeed('B', 2.6, 5, 18, 10),
-    ])
+    ], DAY_MS)
     const yu = record.riders.find((rider) => rider.username === 'Yu')
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     const solos = [yu?.v1.soloFare ?? 0, lin?.v1.soloFare ?? 0]
@@ -131,7 +134,7 @@ describe('hsinchu corridor fares', () => {
           notes: chiang.rawText,
         }),
       },
-    ])
+    ], DAY_MS)
     const yuR = record.riders.find((rider) => rider.username === 'Yu')
     const chiangR = record.riders.find((rider) => rider.username === 'Chiang')
     expect(haversineKm(yuP, chiangP)).toBeGreaterThan(0.75)

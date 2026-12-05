@@ -1,3 +1,4 @@
+import { pick, type Lang } from './lang'
 import { demoPresetFor, normalizeUsername } from './engine/match'
 import type { LastSetup, RiderId, Username } from './types'
 
@@ -48,18 +49,18 @@ export type AuthError = 'bad_login' | 'bad_username' | 'bad_password' | 'usernam
 
 export type AuthResult = { ok: true; username: Username } | { ok: false; error: AuthError }
 
-export function authErrorCopy(error: AuthError): string {
+export function authErrorCopy(error: AuthError, lang: Lang = 'en'): string {
   switch (error) {
     case 'bad_login':
-      return 'Wrong username or password.'
+      return pick(lang, 'Wrong username or password.', '帳號或密碼錯誤。')
     case 'bad_username':
-      return 'Username must be 3–20 letters, numbers, or underscores.'
+      return pick(lang, 'Username must be 3–20 letters, numbers, or underscores.', '帳號要 3–20 個英文字母、數字或底線。')
     case 'bad_password':
-      return 'Password must be at least 8 characters.'
+      return pick(lang, 'Password must be at least 8 characters.', '密碼至少要 8 個字元。')
     case 'username_taken':
-      return 'This username is taken.'
+      return pick(lang, 'This username is taken.', '這個帳號已經有人用了。')
     case 'network':
-      return 'Could not reach the server. Try again.'
+      return pick(lang, 'Could not reach the server. Try again.', '連不到伺服器，請再試一次。')
     default: {
       const _exhaustive: never = error
       return _exhaustive

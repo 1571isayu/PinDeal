@@ -1,4 +1,12 @@
-import type { StopKind } from './types'
+import { pick, type Lang } from './lang'
+import type { SavedSlotId, StopKind } from './types'
+
+// 常用地點的名稱：[英文, 中文]。
+export const SLOT_LABELS: Record<SavedSlotId, [string, string]> = {
+  home: ['Home', '家'],
+  work: ['Work', '公司'],
+  favorite: ['Favorite', '最愛'],
+}
 
 export function stopMark(kind: StopKind): string {
   switch (kind) {
@@ -21,16 +29,16 @@ export function stopMark(kind: StopKind): string {
   }
 }
 
-export function youBoardCopy(order: number): string {
-  return `You board ${order}${ordinalSuffix(order)}.`
+export function youBoardCopy(order: number, lang: Lang = 'en'): string {
+  return pick(lang, `You board ${order}${ordinalSuffix(order)}.`, `你是第 ${order} 個上車。`)
 }
 
-export function youAreNthRiderCopy(name: string, order: number): string {
-  return `${name}, you are the ${order}${ordinalSuffix(order)} rider.`
+export function youAreNthRiderCopy(name: string, order: number, lang: Lang = 'en'): string {
+  return pick(lang, `${name}, you are the ${order}${ordinalSuffix(order)} rider.`, `${name}，你是第 ${order} 位乘客。`)
 }
 
-export function walkToSharedPickupCopy(): string {
-  return 'Walk to the shared pickup.'
+export function walkToSharedPickupCopy(lang: Lang = 'en'): string {
+  return pick(lang, 'Walk to the shared pickup.', '走到共乘上車點。')
 }
 
 function ordinalSuffix(order: number): string {

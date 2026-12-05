@@ -1,4 +1,5 @@
 import { authHeaders } from '../auth'
+import { pick, type Lang } from '../lang'
 import type { MatchRecord } from './match'
 import type { MatchJoinBody } from './routePage'
 
@@ -10,10 +11,10 @@ export type JoinMatchResult =
 
 export const MATCH_POLL_MS = 800
 
-export function joinErrorCopy(code: JoinErrorCode): string {
+export function joinErrorCopy(code: JoinErrorCode, lang: Lang = 'en'): string {
   switch (code) {
     case 'not_logged_in':
-      return 'Your login expired. Log out and log in again.'
+      return pick(lang, 'Your login expired. Log out and log in again.', '登入已過期，請登出再重新登入。')
     default: {
       const _exhaustive: never = code
       return _exhaustive
@@ -21,14 +22,14 @@ export function joinErrorCopy(code: JoinErrorCode): string {
   }
 }
 
-export function joinErrorMessage(error: unknown): string {
+export function joinErrorMessage(error: unknown, lang: Lang = 'en'): string {
   if (error === 'not_logged_in') {
-    return joinErrorCopy(error)
+    return joinErrorCopy(error, lang)
   }
-  return 'Could not join this group.'
+  return pick(lang, 'Could not join this group.', '無法加入這一團。')
 }
 
-export async function postMatchJoin(body: MatchJoinBody): Promise<JoinMatchResult> {
+export async function postMatchJoin(body: MatchJoinBody, lang: Lang = 'en'): Promise<JoinMatchResult> {
   try {
     const response = await fetch('/api/match/join', {
       method: 'POST',
@@ -46,9 +47,9 @@ export async function postMatchJoin(body: MatchJoinBody): Promise<JoinMatchResul
     } catch {
       error = ''
     }
-    return { ok: false, message: joinErrorMessage(error) }
+    return { ok: false, message: joinErrorMessage(error, lang) }
   } catch {
-    return { ok: false, message: joinErrorMessage('') }
+    return { ok: false, message: joinErrorMessage('', lang) }
   }
 }
 

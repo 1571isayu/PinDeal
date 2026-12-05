@@ -1,6 +1,7 @@
+import { pick, type Lang } from '../lang'
 import { cancelFeeAt, CANCEL_FEE_NT, type RideView } from './ride'
 
-// 叫車畫面的文字（乘客看的文字一律英文）。
+// 叫車畫面的文字（英文與中文）。
 
 export function countdownCopy(untilIso: string | null, nowMs: number): string {
   if (!untilIso) return ''
@@ -14,39 +15,68 @@ export function minutesUntil(iso: string | null, nowMs: number): number {
 }
 
 // 取消按鈕下面的提示：現在取消要不要錢。
-export function cancelNotice(ride: RideView | null, nowMs: number): string {
-  if (!ride || ride.status === 'unconfirmed' || ride.status === 'waiting_others') return 'Cancel now: free.'
-  if (ride.status === 'on_board') return 'You are on board. You cannot cancel now.'
+export function cancelNotice(ride: RideView | null, nowMs: number, lang: Lang = 'en'): string {
+  if (!ride || ride.status === 'unconfirmed' || ride.status === 'waiting_others') return pick(lang, 'Cancel now: free.', '現在取消免費。')
+  if (ride.status === 'on_board') return pick(lang, 'You are on board. You cannot cancel now.', '你已經上車，不能取消。')
   const dispatchedMs = ride.dispatchedAt ? Date.parse(ride.dispatchedAt) : null
   if (cancelFeeAt(dispatchedMs, nowMs) === 0) {
-    return `Free cancellation for ${countdownCopy(ride.freeCancelUntil, nowMs)}. After that: NT$${CANCEL_FEE_NT}.`
+    const left = countdownCopy(ride.freeCancelUntil, nowMs)
+    return pick(
+      lang,
+      `Free cancellation for ${left}. After that: NT$${CANCEL_FEE_NT}.`,
+      `還有 ${left} 可以免費取消，之後收 NT$${CANCEL_FEE_NT}。`,
+    )
   }
-  return `Cancel now: NT$${CANCEL_FEE_NT} fee.`
+  return pick(lang, `Cancel now: NT$${CANCEL_FEE_NT} fee.`, `現在取消要付 NT$${CANCEL_FEE_NT} 取消費。`)
 }
 
 // 狀態一行字。
-export function rideStatusCopy(ride: RideView, nowMs: number): string {
+export function rideStatusCopy(ride: RideView, nowMs: number, lang: Lang = 'en'): string {
+  const tr = (en: string, zh: string) => pick(lang, en, zh)
   switch (ride.status) {
     case 'unconfirmed':
       return ride.confirmDeadline
-        ? `Confirm within ${countdownCopy(ride.confirmDeadline, nowMs)} to keep your seat.`
-        : 'Confirm to call your taxi.'
+        ? tr(
+            `Confirm within ${countdownCopy(ride.confirmDeadline, nowMs)} to keep your seat.`,
+            `請在 ${countdownCopy(ride.confirmDeadline, nowMs)} 內確認，才能保留座位。`,
+          )
+        : tr('Confirm to call your taxi.', '確認後就幫你叫車。')
     case 'waiting_others':
       return ride.waitingFor === 1
-        ? 'Fare locked. Waiting for 1 rider to confirm.'
-        : `Fare locked. Waiting for ${ride.waitingFor} riders to confirm.`
+        ? tr('Fare locked. Waiting for 1 rider to confirm.', '車資已鎖定，等 1 位乘客確認。')
+        : tr(
+            `Fare locked. Waiting for ${ride.waitingFor} riders to confirm.`,
+            `車資已鎖定，等 ${ride.waitingFor} 位乘客確認。`,
+          )
     case 'dispatched':
-      return `Your taxi arrives at your pickup in ${minutesUntil(ride.pickupAt, nowMs)} min.`
+      return tr(
+        `Your taxi arrives at your pickup in ${minutesUntil(ride.pickupAt, nowMs)} min.`,
+        `計程車 ${minutesUntil(ride.pickupAt, nowMs)} 分鐘後到你的上車點。`,
+      )
     case 'arrived':
-      return `Your taxi is at your pickup. Get in within ${countdownCopy(ride.boardDeadline, nowMs)}.`
+      return tr(
+        `Your taxi is at your pickup. Get in within ${countdownCopy(ride.boardDeadline, nowMs)}.`,
+        `計程車到了，請在 ${countdownCopy(ride.boardDeadline, nowMs)} 內上車。`,
+      )
     case 'on_board':
-      return `On board. Drop-off in ${minutesUntil(ride.dropoffAt, nowMs)} min.`
+      return tr(
+        `On board. Drop-off in ${minutesUntil(ride.dropoffAt, nowMs)} min.`,
+        `已上車，${minutesUntil(ride.dropoffAt, nowMs)} 分鐘後下車。`,
+      )
     case 'done':
-      return `Trip complete. Charged NT$${ride.charged ?? ride.payable}.`
+      return tr(
+        `Trip complete. Charged NT$${ride.charged ?? ride.payable}.`,
+        `行程結束，已扣款 NT$${ride.charged ?? ride.payable}。`,
+      )
     case 'cancelled':
-      return ride.fee > 0 ? `Ride cancelled. Cancellation fee NT$${ride.fee}.` : 'Ride cancelled. No fee.'
+      return ride.fee > 0
+        ? tr(`Ride cancelled. Cancellation fee NT$${ride.fee}.`, `已取消，取消費 NT$${ride.fee}。`)
+        : tr('Ride cancelled. No fee.', '已取消，不收費。')
     case 'no_show':
-      return `You did not get in within 3 min. The taxi left. Fee NT$${ride.fee}.`
+      return tr(
+        `You did not get in within 3 min. The taxi left. Fee NT$${ride.fee}.`,
+        `你 3 分鐘內沒有上車，車子先走了。取消費 NT$${ride.fee}。`,
+      )
     default: {
       const _exhaustive: never = ride.status
       return _exhaustive

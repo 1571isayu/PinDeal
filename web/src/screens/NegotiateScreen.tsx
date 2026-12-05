@@ -6,6 +6,7 @@ import { holdStateOf, holdWaitLine } from '../engine/hold'
 import { usernameForRider } from '../engine/match'
 import { fetchMatch, leaveMatch, MATCH_POLL_MS, rideSoloNow } from '../engine/matchApi'
 import { canSkipToPay, isMatchReady, ownTheater, THEATER_LINE_MS } from '../engine/matchView'
+import { useLang, useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 
 const HOLD_TICK_MS = 500
@@ -14,14 +15,16 @@ export function NegotiateScreen() {
   const navigate = useNavigate()
   const { you, match, absorbMatch, resetTrip } = useTrip()
   const [busy, setBusy] = useState(false)
+  const { lang } = useLang()
+  const tr = useTr()
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const ready = match != null && isMatchReady(match, username)
-  const lines = match && ready ? ownTheater(match, username) : []
+  const lines = match && ready ? ownTheater(match, username, lang) : []
   const [shown, setShown] = useState(0)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const waitCopy =
     match != null && match.status === 'collecting'
-      ? holdWaitLine(holdStateOf(match), nowMs)
+      ? holdWaitLine(holdStateOf(match), nowMs, lang)
       : ''
 
   useEffect(() => {
@@ -112,22 +115,22 @@ export function NegotiateScreen() {
         ) : (
           <>
             <div className="spin" aria-hidden />
-            <h2>Waiting for nearby riders</h2>
+            <h2>{tr('Waiting for nearby riders', '正在等附近的乘客')}</h2>
             {waitCopy ? (
               <p aria-live="polite">{waitCopy}</p>
             ) : null}
             <div className="wait-actions">
               <button type="button" className="cta" disabled={busy} onClick={() => void onSolo()}>
-                Ride solo now
+                {tr('Ride solo now', '現在就自己搭')}
               </button>
               <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onCancel()}>
-                Cancel
+                {tr('Cancel', '取消')}
               </button>
             </div>
           </>
         )}
         <button type="button" className="ghost-btn" disabled={!canSkipToPay(match, username)} onClick={onSkip}>
-          Skip wait
+          {tr('Skip wait', '跳過等待')}
         </button>
       </div>
     </Screen>

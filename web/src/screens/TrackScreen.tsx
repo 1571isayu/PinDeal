@@ -15,6 +15,7 @@ import { soloFareFromDemand } from '../engine/taxiTariff'
 import { placesOf } from '../components/RequirePlaces'
 import { interpolate } from '../geo'
 import { youBoardCopy } from '../labels'
+import { useLang, useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 import type { LatLng } from '../types'
 
@@ -22,7 +23,9 @@ export function TrackScreen() {
   const navigate = useNavigate()
   const { you, resetTrip, match, absorbMatch } = useTrip()
   const username = readSessionUsername() ?? usernameForRider(you.id)
-  const view = match ? payView(match, username) : null
+  const { lang } = useLang()
+  const tr = useTr()
+  const view = match ? payView(match, username, lang) : null
   const { ride, nowMs, setRide } = useRide()
   const fare = ride?.charged ?? ride?.payable ?? trackFare(match, username, soloFareFromDemand(you))
   const [busy, setBusy] = useState(false)
@@ -36,7 +39,7 @@ export function TrackScreen() {
   )
   const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
   const ownPickup = origin
-  const boardLine = youBoardCopy(booking.boardOrder)
+  const boardLine = youBoardCopy(booking.boardOrder, lang)
   const [driveLine, setDriveLine] = useState(() =>
     sliceShareDrive(straightRoute(booking.origin, booking.dest, booking.vias).polyline, booking),
   )
@@ -83,15 +86,19 @@ export function TrackScreen() {
 
   return (
     <Screen>
-      <StepHeader title="Live trip" onBack={() => navigate('/')} />
+      <StepHeader title={tr('Live trip', '行程追蹤')} onBack={() => navigate('/')} />
       <div className="scroll">
         <div className="eta-bar">
           <div>
-            <p className="eyebrow">Taxi ETA</p>
-            <strong>{ride?.status === 'dispatched' ? `${eta} min` : ride?.status === 'arrived' ? 'Here' : '—'}</strong>
+            <p className="eyebrow">{tr('Taxi ETA', '車子抵達')}</p>
+            <strong>{ride?.status === 'dispatched'
+                ? `${eta} ${tr('min', '分鐘')}`
+                : ride?.status === 'arrived'
+                  ? tr('Here', '已抵達')
+                  : '—'}</strong>
           </div>
           <div>
-            <p className="eyebrow">{ride?.status === 'done' ? 'Charged' : 'Your fare'}</p>
+            <p className="eyebrow">{ride?.status === 'done' ? tr('Charged', '已扣款') : tr('Your fare', '你的車資')}</p>
             <strong>NT${fare}</strong>
           </div>
         </div>
@@ -99,11 +106,11 @@ export function TrackScreen() {
           <article className="taxi-info">
             <strong className="taxi-plate">{ride.taxi.plate}</strong>
             <span>
-              {ride.taxi.color} {ride.taxi.model} ({ride.taxi.year})
-              {ride.taxi.accessible ? ' · Wheelchair accessible' : ''}
+              {tr(ride.taxi.color, ride.taxi.color === 'Yellow' ? '黃色' : ride.taxi.color)} {ride.taxi.model} ({ride.taxi.year})
+              {ride.taxi.accessible ? ` · ${tr('Wheelchair accessible', '無障礙車')}` : ''}
             </span>
             <span>
-              {ride.taxi.driverName} · ★ {ride.taxi.rating.toFixed(1)} · License {ride.taxi.driverLicense}
+              {ride.taxi.driverName} · ★ {ride.taxi.rating.toFixed(1)} · {tr('License', '執業登記證')} {ride.taxi.driverLicense}
             </span>
           </article>
         ) : null}
@@ -118,13 +125,13 @@ export function TrackScreen() {
             walkPolylines={booking.walkPolylines}
           />
         </div>
-        <p className="status-line">{ride ? rideStatusCopy(ride, nowMs) : 'Loading your taxi…'}</p>
+        <p className="status-line">{ride ? rideStatusCopy(ride, nowMs, lang) : tr('Loading your taxi…', '正在讀取叫車狀態…')}</p>
         <p className="status-line">{boardLine}</p>
       </div>
       <div className="dock">
         {ride?.status === 'arrived' ? (
           <button type="button" className="cta" disabled={busy} onClick={() => void onBoard()}>
-            I&apos;m in the taxi
+            {tr("I'm in the taxi", '我已上車')}
           </button>
         ) : null}
         {finished ? (
@@ -136,15 +143,15 @@ export function TrackScreen() {
               navigate('/')
             }}
           >
-            Done
+            {tr('Done', '完成')}
           </button>
         ) : null}
         {ride && !finished && ride.status !== 'on_board' ? (
           <>
             <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onCancel()}>
-              Cancel ride
+              {tr('Cancel ride', '取消叫車')}
             </button>
-            <p className="ride-note">{cancelNotice(ride, nowMs)}</p>
+            <p className="ride-note">{cancelNotice(ride, nowMs, lang)}</p>
           </>
         ) : null}
       </div>

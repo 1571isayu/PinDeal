@@ -17,6 +17,7 @@ import { snapshotRoutePage, walkLimitOf } from '../engine/routePage'
 import { placesOf } from '../components/RequirePlaces'
 import { userBookingView } from '../geo'
 import { useTrip } from '../TripContext'
+import { useLang, useTr } from '../i18n'
 import type { RiderDemand } from '../types'
 
 const NOTES_MAX = 300
@@ -25,10 +26,11 @@ function onScreenDistanceKm(distanceKm: number): number {
   return distanceKm < 10 ? Number(distanceKm.toFixed(1)) : Math.round(distanceKm)
 }
 
-function formatEta(durationMin: number): string {
+function formatEta(durationMin: number, zh: boolean): string {
   const when = new Date(Date.now() + durationMin * 60_000)
   const hours = when.getHours()
   const minutes = String(when.getMinutes()).padStart(2, '0')
+  if (zh) return `${hours >= 12 ? '下午' : '上午'} ${hours % 12 || 12}:${minutes}`
   const suffix = hours >= 12 ? 'PM' : 'AM'
   const hour12 = hours % 12 || 12
   return `${hour12}:${minutes} ${suffix}`
@@ -41,6 +43,8 @@ function formatDistance(distanceKm: number): string {
 export function DetailsScreen() {
   const navigate = useNavigate()
   const { you, setYou, joinCurrentMatch } = useTrip()
+  const { lang } = useLang()
+  const tr = useTr()
   const { origin, destination } = placesOf(you)
   const booking = useMemo(() => userBookingView(origin, destination, 0), [destination, origin])
   const [drive, setDrive] = useState<DrivingRoute>(() => straightRoute(origin, destination))
@@ -84,7 +88,7 @@ export function DetailsScreen() {
       notes: you.rawText,
     })
     const username = readSessionUsername() ?? usernameForRider(you.id)
-    const result = await joinCurrentMatch({ username, demand: you, routePage })
+    const result = await joinCurrentMatch({ username, demand: you, routePage }, lang)
     setPending(false)
     switch (result.ok) {
       case true:
@@ -104,12 +108,12 @@ export function DetailsScreen() {
     <Screen>
       <div className="route-page">
         <header className="route-head">
-          <button type="button" className="route-back" onClick={() => navigate('/ride/demand')} aria-label="Back">
+          <button type="button" className="route-back" onClick={() => navigate('/ride/demand')} aria-label={tr('Back', '返回')}>
             ←
           </button>
           <div className="route-head-copy">
-            <h2>Your route</h2>
-            <p>Review your trip details and matching preferences</p>
+            <h2>{tr('Your route', '你的路線')}</h2>
+            <p>{tr('Review your trip details and matching preferences', '確認行程與配對條件')}</p>
           </div>
           <img className="route-taxi" src={taxiArt} alt="" />
         </header>
@@ -127,28 +131,37 @@ export function DetailsScreen() {
 
           <article className="route-eta">
             <div>
-              <p className="route-kicker">Solo taxi</p>
-              <strong>{drive.durationMin} min</strong>
-              <p>Best driving path · {formatDistance(drive.distanceKm)} km</p>
+              <p className="route-kicker">{tr('Solo taxi', '自己搭')}</p>
+              <strong>
+                {drive.durationMin} {tr('min', '分鐘')}
+              </strong>
+              <p>
+                {tr('Best driving path', '最佳行車路線')} · {formatDistance(drive.distanceKm)} km
+              </p>
             </div>
             <div className="route-eta-right">
               <img src={taxiCtaIcon} alt="" />
-              <p className="route-kicker">Estimated arrival</p>
-              <strong>{formatEta(drive.durationMin)}</strong>
+              <p className="route-kicker">{tr('Estimated arrival', '預計抵達')}</p>
+              <strong>{formatEta(drive.durationMin, lang === 'zh')}</strong>
             </div>
           </article>
 
           <section className="route-prefs">
-            <h3>Matching preferences</h3>
-            <p className="route-prefs-lead">Adjust your preferences to find the best match</p>
+            <h3>{tr('Matching preferences', '配對條件')}</h3>
+            <p className="route-prefs-lead">{tr('Adjust your preferences to find the best match', '調整條件，找到最合適的共乘')}</p>
 
             <label className="route-pref">
               <span className="route-pref-top route-pref-extra">
                 <img src={timeIcon} alt="" />
-                Extra time vs solo
-                <b>{you.maxDetourMin} min</b>
+                {tr('Extra time vs solo', '比自己搭多花的時間')}
+                <b>
+                  {you.maxDetourMin} {tr('min', '分鐘')}
+                </b>
                 <small>
-                  A shared ride may take up to {sharedCap} min ({drive.durationMin} + {you.maxDetourMin}).
+                  {tr(
+                    `A shared ride may take up to ${sharedCap} min (${drive.durationMin} + ${you.maxDetourMin}).`,
+                    `共乘最多坐 ${sharedCap} 分鐘（${drive.durationMin} + ${you.maxDetourMin}）。`,
+                  )}
                 </small>
               </span>
               <input
@@ -163,8 +176,10 @@ export function DetailsScreen() {
             <label className="route-pref">
               <span className="route-pref-top">
                 <img src={walkIcon} alt="" />
-                Max walk time
-                <b>{walkMin} min</b>
+                {tr('Max walk time', '最多走路時間')}
+                <b>
+                  {walkMin} {tr('min', '分鐘')}
+                </b>
               </span>
               <input
                 type="range"
@@ -175,16 +190,20 @@ export function DetailsScreen() {
                 onChange={(event) => patch({ maxWalkMin: Number(event.target.value) })}
               />
               {you.accessibility ? (
-                <small className="route-pref-note">Wheelchair riders are picked up and dropped off at the door.</small>
+                <small className="route-pref-note">
+                  {tr('Wheelchair riders are picked up and dropped off at the door.', '需要輪椅位的乘客在門口上下車。')}
+                </small>
               ) : (
-                <small className="route-pref-note">A short walk to the shared route keeps detours short.</small>
+                <small className="route-pref-note">
+                  {tr('A short walk to the shared route keeps detours short.', '走一小段到共乘路線，可以減少繞路。')}
+                </small>
               )}
             </label>
 
             <label className="route-pref">
               <span className="route-pref-top">
                 <img src={bagIcon} alt="" />
-                Bags
+                {tr('Bags', '行李')}
                 <b>{you.luggageCount}</b>
               </span>
               <input
@@ -195,7 +214,10 @@ export function DetailsScreen() {
                 onChange={(event) => patch({ luggageCount: Number(event.target.value) })}
               />
               <small className="route-pref-note">
-                One shared taxi holds 2 bags in total, or 1 with a wheelchair.
+                {tr(
+                  'One shared taxi holds 2 bags in total, or 1 with a wheelchair.',
+                  '一台共乘車全團最多 2 件行李；有輪椅時最多 1 件。',
+                )}
               </small>
             </label>
 
@@ -209,8 +231,8 @@ export function DetailsScreen() {
                 <span className="route-check-box" aria-hidden />
                 <img src={accessIcon} alt="" />
                 <span>
-                  <b>Accessible vehicle</b>
-                  Request a wheelchair accessible taxi
+                  <b>{tr('Accessible vehicle', '無障礙車')}</b>
+                  {tr('Request a wheelchair accessible taxi', '需要可以載輪椅的計程車')}
                 </span>
               </label>
               <label className={`route-check ${you.extraPay ? 'route-check-on' : ''}`}>
@@ -222,15 +244,15 @@ export function DetailsScreen() {
                 <span className="route-check-box" aria-hidden />
                 <img src={timeIcon} alt="" />
                 <span>
-                  <b>Pay extra to stay on time</b>
-                  I can pay extra to reduce waiting time
+                  <b>{tr('Pay extra to stay on time', '願意多付錢準時到')}</b>
+                  {tr('I can pay extra to reduce waiting time', '我可以多付一點，減少等待時間')}
                 </span>
               </label>
             </div>
 
             <label className="route-notes">
               <span className="route-pref-top">
-                Notes for matching (optional)
+                {tr('Notes for matching (optional)', '配對備註（選填）')}
                 <b>
                   {notes.length}/{NOTES_MAX}
                 </b>
@@ -265,7 +287,7 @@ export function DetailsScreen() {
             </p>
           ) : null}
           <button type="button" className="route-dock-main" disabled={pending} onClick={() => void onMatch()}>
-            Match nearby riders
+            {tr('Match nearby riders', '配對附近的乘客')}
             <img src={arrowRightIcon} alt="" />
           </button>
         </div>

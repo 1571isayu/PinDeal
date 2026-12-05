@@ -13,20 +13,22 @@ import { useRide } from '../useRide'
 import { ownWalkCircles, payView } from '../engine/matchView'
 import { placesOf } from '../components/RequirePlaces'
 import { youAreNthRiderCopy } from '../labels'
+import { pick, useLang, useTr, type Lang } from '../i18n'
 import { useTrip } from '../TripContext'
 
 function sliceDrive(route: DrivingRoute, booking: ReturnType<typeof bookingMapView>): DrivingRoute {
   return { ...route, polyline: sliceShareDrive(route.polyline, booking) }
 }
 
-function driveSummary(drive: DrivingRoute): string {
+function driveSummary(drive: DrivingRoute, lang: Lang): string {
   const km = drive.distanceKm < 10 ? drive.distanceKm.toFixed(1) : String(Math.round(drive.distanceKm))
-  return `Est. ride ${drive.durationMin} min · ${km} km`
+  return pick(lang, `Est. ride ${drive.durationMin} min · ${km} km`, `預估車程 ${drive.durationMin} 分鐘 · ${km} km`)
 }
 
 function PaxBadge({ count }: { count: number }) {
+  const tr = useTr()
   return (
-    <span className="pax-badge" aria-label={`${count} passengers`}>
+    <span className="pax-badge" aria-label={tr(`${count} passengers`, `${count} 位乘客`)}>
       <svg viewBox="0 0 24 24" aria-hidden>
         <path
           fill="currentColor"
@@ -42,6 +44,8 @@ export function PayScreen() {
   const navigate = useNavigate()
   const { match, absorbMatch, you, resetTrip } = useTrip()
   const [leaving, setLeaving] = useState(false)
+  const { lang } = useLang()
+  const tr = useTr()
   const [calling, setCalling] = useState(false)
   const [cancelNote, setCancelNote] = useState('')
   const { ride, nowMs, setRide } = useRide()
@@ -55,7 +59,7 @@ export function PayScreen() {
   const [drive, setDrive] = useState<DrivingRoute>(() =>
     straightRoute(booking.origin, booking.dest, booking.vias),
   )
-  const view = match ? payView(match, username) : null
+  const view = match ? payView(match, username, lang) : null
   const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
 
   // 定時更新：同團有人取消時，伺服器會重算，這裡要拿到新的車資與路線。
@@ -96,7 +100,7 @@ export function PayScreen() {
     const next = await confirmRide()
     setCalling(false)
     if (next) setRide(next)
-    else setCancelNote('Could not call a taxi. Try again.')
+    else setCancelNote(tr('Could not call a taxi. Try again.', '叫車失敗，請再試一次。'))
   }
 
   useEffect(() => {
@@ -114,7 +118,7 @@ export function PayScreen() {
   return (
     <Screen>
       <div className="booking">
-        <button type="button" className="booking-back" onClick={() => navigate('/ride/details')} aria-label="Back">
+        <button type="button" className="booking-back" onClick={() => navigate('/ride/details')} aria-label={tr('Back', '返回')}>
           ←
         </button>
         <div className="map-wrap booking-map">
@@ -135,28 +139,30 @@ export function PayScreen() {
               </p>
               <div>
                 <h3>
-                  {view?.title ?? 'Negotiation result'}
+                  {view?.title ?? tr('Negotiation result', '協商結果')}
                   <PaxBadge count={view?.shareCount ?? 0} />
                 </h3>
-                <p className="taxi-eta">{driveSummary(drive)}</p>
+                <p className="taxi-eta">{driveSummary(drive, lang)}</p>
                 {view && view.shareCount >= 2 ? (
-                  <p className="taxi-board">{youAreNthRiderCopy(username, booking.boardOrder)}</p>
+                  <p className="taxi-board">{youAreNthRiderCopy(username, booking.boardOrder, lang)}</p>
                 ) : null}
                 {view?.plan && view.plan !== view.title ? <p>{view.plan}</p> : null}
-                <p className="taxi-ok">If no car is nearby, search expands to more taxis.</p>
+                <p className="taxi-ok">
+                  {tr('If no car is nearby, search expands to more taxis.', '附近沒有車時，會擴大範圍找車。')}
+                </p>
               </div>
             </div>
             {view ? (
               <div className="taxi-price">
                 <strong className="taxi-fare">NT${ride?.payable ?? view.fare}</strong>
-                {ride?.lockedFare != null ? <small>Fixed fare. It will not go up.</small> : null}
+                {ride?.lockedFare != null ? <small>{tr('Fixed fare. It will not go up.', '一口價，不會變貴。')}</small> : null}
               </div>
             ) : null}
           </article>
-          {ride ? <p className="ride-status">{rideStatusCopy(ride, nowMs)}</p> : null}
+          {ride ? <p className="ride-status">{rideStatusCopy(ride, nowMs, lang)}</p> : null}
           <div className="pay-row">
-            <span>Test payment (no real charge)</span>
-            <span>Charged after drop-off</span>
+            <span>{tr('Test payment (no real charge)', '測試付款（不會真的扣款）')}</span>
+            <span>{tr('Charged after drop-off', '下車後扣款')}</span>
           </div>
           {ended ? (
             <button
@@ -167,7 +173,7 @@ export function PayScreen() {
                 navigate('/ride/details')
               }}
             >
-              Back to start
+              {tr('Back to start', '回到開始')}
             </button>
           ) : (
             <>
@@ -177,12 +183,14 @@ export function PayScreen() {
                 disabled={!view || calling || ride?.status === 'waiting_others'}
                 onClick={() => void onCallTaxi()}
               >
-                {ride?.status === 'waiting_others' ? 'Waiting for other riders' : `Call taxi now · NT$${ride?.payable ?? view?.fare ?? 0}`}
+                {ride?.status === 'waiting_others'
+                  ? tr('Waiting for other riders', '等其他乘客確認')
+                  : `${tr('Call taxi now', '立即叫車')} · NT$${ride?.payable ?? view?.fare ?? 0}`}
               </button>
               <button type="button" className="ghost-btn" disabled={leaving} onClick={() => void onCancel()}>
-                Cancel ride
+                {tr('Cancel ride', '取消叫車')}
               </button>
-              <p className="ride-note">{cancelNote || cancelNotice(ride, nowMs)}</p>
+              <p className="ride-note">{cancelNote || cancelNotice(ride, nowMs, lang)}</p>
             </>
           )}
         </div>

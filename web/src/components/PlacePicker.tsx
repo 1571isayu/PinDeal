@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { fillGooglePlace, searchAddresses } from '../maps'
 import { rememberPlace, searchLocal } from '../geo'
+import { useTr } from '../i18n'
+import { SLOT_LABELS } from '../labels'
 import { useTrip } from '../TripContext'
 import type { Place, SavedSlotId } from '../types'
 
@@ -23,6 +25,7 @@ export function PlacePicker({
   onClose,
 }: PlacePickerProps) {
   const { savedSlots, recents, setSavedPlace, pushRecent } = useTrip()
+  const tr = useTr()
   const [focus, setFocus] = useState<'origin' | 'destination'>(picking)
   const [query, setQuery] = useState(picking === 'origin' ? (origin?.name ?? '') : (destination?.name ?? ''))
   const [hits, setHits] = useState<Place[]>([])
@@ -71,13 +74,13 @@ export function PlacePicker({
     void choose(place)
   }
 
-  const title = focus === 'origin' ? 'Set pickup' : 'Set dropoff'
+  const title = focus === 'origin' ? tr('Set pickup', '設定上車地點') : tr('Set dropoff', '設定下車地點')
   const openDropdown = hits.length > 0 && query.trim().length > 0
 
   return (
     <div className="place-editor" role="dialog" aria-label={title}>
       <header className="ride-head">
-        <button type="button" className="back" onClick={onClose} aria-label="Back">
+        <button type="button" className="back" onClick={onClose} aria-label={tr('Back', '返回')}>
           ←
         </button>
         <div className="ride-head-copy">
@@ -88,10 +91,10 @@ export function PlacePicker({
       <div className="stops-card">
         <label className={`stop-row ${focus === 'origin' ? 'stop-on' : ''}`}>
           <i className="stop-dot stop-dot-pickup" />
-          <span>Pickup</span>
+          <span>{tr('Pickup', '上車')}</span>
           <input
             value={focus === 'origin' ? query : (origin?.name ?? '')}
-            placeholder="Pickup address"
+            placeholder={tr('Pickup address', '上車地址')}
             onFocus={() => showField('origin')}
             onChange={(event) => {
               setFocus('origin')
@@ -99,17 +102,17 @@ export function PlacePicker({
             }}
           />
           {focus === 'origin' && query ? (
-            <button type="button" className="clear-x" onClick={() => setQuery('')} aria-label="Clear">
+            <button type="button" className="clear-x" onClick={() => setQuery('')} aria-label={tr('Clear', '清除')}>
               ×
             </button>
           ) : null}
         </label>
         <label className={`stop-row ${focus === 'destination' ? 'stop-on' : ''}`}>
           <i className="stop-dot stop-dot-dropoff" />
-          <span>Dropoff</span>
+          <span>{tr('Dropoff', '下車')}</span>
           <input
             value={focus === 'destination' ? query : (destination?.name ?? '')}
-            placeholder="Dropoff address"
+            placeholder={tr('Dropoff address', '下車地址')}
             onFocus={() => showField('destination')}
             onChange={(event) => {
               setFocus('destination')
@@ -117,7 +120,7 @@ export function PlacePicker({
             }}
           />
           {focus === 'destination' && query ? (
-            <button type="button" className="clear-x" onClick={() => setQuery('')} aria-label="Clear">
+            <button type="button" className="clear-x" onClick={() => setQuery('')} aria-label={tr('Clear', '清除')}>
               ×
             </button>
           ) : null}
@@ -150,14 +153,17 @@ export function PlacePicker({
               setSavingSlot(slot.id)
             }}
           >
-            + {slot.place ? slot.label : `Add ${slot.label.toLowerCase()}`}
+            +{' '}
+            {slot.place
+              ? tr(...SLOT_LABELS[slot.id])
+              : tr(`Add ${SLOT_LABELS[slot.id][0].toLowerCase()}`, `新增${SLOT_LABELS[slot.id][1]}`)}
           </button>
         ))}
       </div>
 
       {recents.length > 0 && !openDropdown ? (
         <section className="history">
-          <h3 className="section-label">Recent</h3>
+          <h3 className="section-label">{tr('Recent', '最近')}</h3>
           <ul className="history-list">
             {recents.map((place) => (
               <li key={place.id}>
@@ -173,7 +179,7 @@ export function PlacePicker({
 
       <div className="dock">
         <button type="button" className="cta" onClick={onConfirm}>
-          Confirm
+          {tr('Confirm', '確認')}
         </button>
       </div>
     </div>

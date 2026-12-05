@@ -11,6 +11,8 @@ import workSlotIcon from '../assets/Work.png'
 import { readSessionUsername } from '../auth'
 import { BrandMark, Screen } from '../components/Shell'
 import { PlacePicker } from '../components/PlacePicker'
+import { useTr } from '../i18n'
+import { SLOT_LABELS } from '../labels'
 import { useTrip } from '../TripContext'
 import type { Place, SavedSlotId } from '../types'
 
@@ -28,6 +30,7 @@ export function HomeScreen() {
   const navigate = useNavigate()
   const { resetTrip, you, setYou, savedSlots, setSavedPlace } = useTrip()
   const [editing, setEditing] = useState<SavedSlotId | null>(null)
+  const tr = useTr()
 
   const origin = you.origin
   const destination = you.destination
@@ -53,19 +56,29 @@ export function HomeScreen() {
         <BrandMark />
         <div className="home-hero-row">
           <h2 className="home-headline">
-            Share the ride,
+            {tr('Share the ride,', '一起搭車，')}
             <br />
-            share the city.
+            {tr('share the city.', '一起分擔。')}
           </h2>
           <img className="home-taxi" src={taxiArt} alt="" />
         </div>
-        <p className="home-tag">Turn different pickups and dropoffs into one shared taxi with a split fare.</p>
+        <p className="home-tag">
+          {tr(
+            'Turn different pickups and dropoffs into one shared taxi with a split fare.',
+            '不同的上下車點，湊成一台共乘計程車，車資一起分。',
+          )}
+        </p>
         <button type="button" className="home-cta" onClick={startRide}>
           <img className="home-cta-ico" src={taxiCtaIcon} alt="" />
-          Share a ride
+          {tr('Share a ride', '開始共乘')}
           <img className="home-arrow" src={arrowRightIcon} alt="" />
         </button>
-        <p className="home-fine">A NT$40 cancel fee applies after the trip is confirmed.</p>
+        <p className="home-fine">
+          {tr(
+            'Free to cancel within 3 min after the taxi is dispatched. After that: NT$40.',
+            '派車後 3 分鐘內取消免費，之後收 NT$40。',
+          )}
+        </p>
 
         <section className="home-saved">
           <div className="home-saved-head">
@@ -79,9 +92,9 @@ export function HomeScreen() {
                 />
                 <circle cx="12" cy="10" r="2" fill="currentColor" />
               </svg>
-              Saved places
+              {tr('Saved places', '常用地點')}
             </h3>
-            <span>See all ›</span>
+            <span>{tr('See all ›', '全部 ›')}</span>
           </div>
           <div className="home-slots">
             {savedSlots.map((slot) => (
@@ -108,12 +121,12 @@ export function HomeScreen() {
                 <span className="home-slot-copy">
                   {slot.place ? (
                     <>
-                      <b>{slot.label}</b>
+                      <b>{tr(...SLOT_LABELS[slot.id])}</b>
                       <small>{slot.place.name}</small>
                     </>
                   ) : (
                     <>
-                      Add {slot.label.toLowerCase()} <b>+</b>
+                      {tr(`Add ${SLOT_LABELS[slot.id][0].toLowerCase()}`, `新增${SLOT_LABELS[slot.id][1]}`)} <b>+</b>
                     </>
                   )}
                 </span>
@@ -128,8 +141,8 @@ export function HomeScreen() {
               <img src={driverIcon} alt="" />
             </span>
             <div>
-              <h3>Designated driver</h3>
-              <p>A safer way home.</p>
+              <h3>{tr('Designated driver', '代駕')}</h3>
+              <p>{tr('A safer way home.', '安心回家。')}</p>
             </div>
             <img className="home-arrow" src={arrowRightIcon} alt="" />
           </article>
@@ -138,8 +151,8 @@ export function HomeScreen() {
               <img src={planeIcon} alt="" />
             </span>
             <div>
-              <h3>Airport transfer</h3>
-              <p>Hassle-free to the airport.</p>
+              <h3>{tr('Airport transfer', '機場接送')}</h3>
+              <p>{tr('Hassle-free to the airport.', '輕鬆到機場。')}</p>
             </div>
             <img className="home-arrow" src={arrowRightIcon} alt="" />
           </article>

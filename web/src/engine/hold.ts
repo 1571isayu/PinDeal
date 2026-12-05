@@ -1,3 +1,4 @@
+import { pick, type Lang } from '../lang.ts'
 // 收人中的團什麼時候出發。
 // - real（一般帳號）：從開始收人起最多等 HOLD_MAX_WAIT_MS。後來有人加入也不延長，所以第一個人最多等這麼久。
 // - demo（全團都是 demo 帳號）：最後一人加入後閒置 HOLD_IDLE_MS。demo 要怎麼等之後再決定。
@@ -65,14 +66,15 @@ export function formatWait(remainingSec: number): string {
   return `${minutes}:${seconds}`
 }
 
-export function holdWaitCopy(joinCount: number, remainingSec: number): string {
-  const wait = formatWait(remainingSec)
-  if (joinCount <= 1) return `Solo taxi in ${wait} if no one joins.`
-  return `Match starts in ${wait} if no one else joins.`
+export function holdWaitCopy(joinCount: number, remainingSec: number, lang: Lang = 'en'): string {
+  const raw = formatWait(remainingSec)
+  const wait = lang === 'zh' && raw.endsWith('s') ? `${raw.slice(0, -1)} 秒` : raw
+  if (joinCount <= 1) return pick(lang, `Solo taxi in ${wait} if no one joins.`, `${wait}後沒人加入，就改成自己搭。`)
+  return pick(lang, `Match starts in ${wait} if no one else joins.`, `${wait}後沒有其他人加入，就開始協商。`)
 }
 
-export function holdWaitLine(state: HoldState, nowMs: number): string {
-  return holdWaitCopy(state.joinCount, Math.ceil(holdRemainingMs(state, nowMs) / 1000))
+export function holdWaitLine(state: HoldState, nowMs: number, lang: Lang = 'en'): string {
+  return holdWaitCopy(state.joinCount, Math.ceil(holdRemainingMs(state, nowMs) / 1000), lang)
 }
 
 // 全團都是 demo 帳號才用 demo 的等法。混了一般帳號就用真實的等法。

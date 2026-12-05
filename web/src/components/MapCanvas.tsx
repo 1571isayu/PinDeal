@@ -1,3 +1,4 @@
+import { pick, useLang, type Lang } from '../i18n'
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import viaPinUrl from '../assets/via-pin.svg?url'
@@ -35,8 +36,8 @@ const PICKUP_CARD_ICO =
 const DROPOFF_CARD_ICO =
   '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><path d="M3.5 10.5 12 6l8.5 4.5L12 15 3.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 12.4v4.1c1.6 1.1 3.2 1.6 5 1.6s3.4-.5 5-1.6v-4.1M12 15v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
 
-function originCardIcon(kind: 'pickup' | 'dropoff', label: string, side: CardSide): L.DivIcon {
-  const role = kind === 'pickup' ? 'Pickup' : 'Dropoff'
+function originCardIcon(kind: 'pickup' | 'dropoff', label: string, side: CardSide, lang: Lang): L.DivIcon {
+  const role = kind === 'pickup' ? pick(lang, 'Pickup', '上車') : pick(lang, 'Dropoff', '下車')
   const ico = kind === 'pickup' ? PICKUP_CARD_ICO : DROPOFF_CARD_ICO
   const layout = iconLayout(side)
   return L.divIcon({
@@ -62,7 +63,13 @@ function peerToward(map: L.Map, stops: RouteStop[], item: RouteStop): Pt {
   return toPt(map.latLngToContainerPoint([place.lat, place.lng]))
 }
 
-function paintDirectStops(map: L.Map, layer: L.LayerGroup, stops: RouteStop[], polyline: LatLng[]): void {
+function paintDirectStops(
+  map: L.Map,
+  layer: L.LayerGroup,
+  stops: RouteStop[],
+  polyline: LatLng[],
+  lang: Lang,
+): void {
   const mapSize = map.getSize()
   const size: Pt = { x: mapSize.x, y: mapSize.y }
   const origins = stops.filter((item) => item.kind === 'pickup' || item.kind === 'dropoff')
@@ -77,7 +84,7 @@ function paintDirectStops(map: L.Map, layer: L.LayerGroup, stops: RouteStop[], p
     const side = pickCardSide(dot, toward, dense, size, blocked)
     blocked.push(cardRect(dot, side))
     L.marker([place.lat, place.lng], {
-      icon: originCardIcon(item.kind === 'dropoff' ? 'dropoff' : 'pickup', place.name, side),
+      icon: originCardIcon(item.kind === 'dropoff' ? 'dropoff' : 'pickup', place.name, side, lang),
       keyboard: false,
       pane: 'fixedLabels',
     }).addTo(layer)
@@ -191,6 +198,7 @@ export function MapCanvas({
   walkPolylines = [],
 }: MapCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const { lang } = useLang()
   const mapRef = useRef<L.Map | null>(null)
   const lineRef = useRef<L.Polyline | null>(null)
   const casingRef = useRef<L.Polyline | null>(null)
@@ -311,7 +319,7 @@ export function MapCanvas({
     const paintStops = () => {
       layer.clearLayers()
       if (variant === 'direct') {
-        paintDirectStops(map, layer, stops, polyline)
+        paintDirectStops(map, layer, stops, polyline, lang)
         return
       }
       stops.forEach((item) => {
@@ -330,7 +338,7 @@ export function MapCanvas({
       paintStops()
     }, 120)
     return () => window.clearTimeout(timer)
-  }, [polyline, stops, variant, walkPolylines])
+  }, [lang, polyline, stops, variant, walkPolylines])
 
   useEffect(() => {
     const map = mapRef.current
@@ -394,7 +402,7 @@ export function MapCanvas({
     <>
       <div ref={hostRef} className="map-canvas" />
       {variant === 'direct' ? (
-        <button type="button" className="map-locate" onClick={() => fitRef.current()} aria-label="Recenter">
+        <button type="button" className="map-locate" onClick={() => fitRef.current()} aria-label={pick(lang, 'Recenter', '回到中心')}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
             <path
@@ -408,18 +416,20 @@ export function MapCanvas({
         </button>
       ) : (
         <div className="map-focus">
-          <button type="button" className="map-focus-btn" onClick={() => zoomToWalk('pickup')} aria-label="Zoom to pickup">
+          <button type="button" className="map-focus-btn" onClick={() => zoomToWalk('pickup')}
+            aria-label={pick(lang, 'Zoom to pickup', '放大上車點')}
+          >
             <span className="origin-dot origin-dot-pickup" aria-hidden />
-            Pickup
+            {pick(lang, 'Pickup', '上車')}
           </button>
           <button
             type="button"
             className="map-focus-btn"
             onClick={() => zoomToWalk('dropoff')}
-            aria-label="Zoom to dropoff"
+            aria-label={pick(lang, 'Zoom to dropoff', '放大下車點')}
           >
             <span className="origin-dot origin-dot-dropoff" aria-hidden />
-            Dropoff
+            {pick(lang, 'Dropoff', '下車')}
           </button>
         </div>
       )}
