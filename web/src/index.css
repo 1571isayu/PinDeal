@@ -1018,6 +1018,45 @@ button {
   white-space: nowrap;
 }
 
+.taxi-price {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.taxi-price small,
+.ride-note {
+  font-size: 11px;
+  color: var(--mist);
+}
+
+.ride-status {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ride-note {
+  margin: 0;
+  text-align: center;
+}
+
+.taxi-info {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fffdf6;
+  font-size: 13px;
+}
+
+.taxi-plate {
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
 .map-pill {
   background: #fff;
   border-radius: 999px;

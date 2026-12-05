@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
+import { advanceRides, boardRide, cancelRide, confirmRide, openRides, resetRides, rideViewFor } from './rideStore.ts'
 import {
   emptyMatch,
   flushHold,
@@ -42,6 +43,7 @@ export function createApi(options: ApiOptions): ApiHandler {
   const db = openUsersDb(path.join(options.storageDir, 'users.sqlite'))
   seedUsers(db)
   const matches = openMatchStore(db)
+  openRides(matches)
   const { apiKey } = options
 
   return (req, res) => {
@@ -100,6 +102,7 @@ export function createApi(options: ApiOptions): ApiHandler {
       }
       void flushHold(matches, { apiKey })
         .then(() => {
+          advanceRides(matches)
           const record = readMatchFor(matches, user.username)
           sendJson(res, 200, record ? riderView(record, user.username) : emptyMatch())
         })
@@ -115,16 +118,61 @@ export function createApi(options: ApiOptions): ApiHandler {
       return true
     }
 
-    // 乘客取消：還在等就離開；已成團就拿掉自己，剩下的人重算。
+    // 乘客取消：
+    // - 已按 Call taxi now：取消叫車，照規則收取消費（派車 3 分鐘內免費），已上車不能取消
+    // - 還在等就離開；已成團還沒確認就拿掉自己，剩下的人重算（免費）
     if (url === '/api/match/leave' && req.method === 'POST') {
       const user = userForToken(db, bearerToken(req))
       if (!user) {
         sendJson(res, 401, { error: 'not_logged_in' })
         return true
       }
+      const cancelled = cancelRide(matches, user.username)
+      if (cancelled === 'on_board') {
+        sendJson(res, 409, { error: 'on_board' })
+        return true
+      }
+      if (cancelled) {
+        sendJson(res, 200, { ok: true, fee: cancelled.fee })
+        return true
+      }
       void leaveMatch(matches, user.username, { apiKey })
-        .then(() => sendJson(res, 200, { ok: true }))
+        .then(() => sendJson(res, 200, { ok: true, fee: 0 }))
         .catch(() => sendJson(res, 500, { error: 'leave_failed' }))
+      return true
+    }
+
+    // 叫車狀態（只有自己的）：一口價、派車、車輛與駕駛、上車與下車時間、扣款。
+    if (url === '/api/ride' && req.method === 'GET') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      sendJson(res, 200, { ride: rideViewFor(matches, user.username) })
+      return true
+    }
+
+    // 按 Call taxi now：鎖定一口價並授權付款；同一台車的人都確認了就派車。
+    if (url === '/api/ride/confirm' && req.method === 'POST') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      const ride = confirmRide(matches, user.username)
+      sendJson(res, ride ? 200 : 404, ride ? { ride } : { error: 'no_match' })
+      return true
+    }
+
+    // 車到了，按 I'm in the taxi。
+    if (url === '/api/ride/board' && req.method === 'POST') {
+      const user = userForToken(db, bearerToken(req))
+      if (!user) {
+        sendJson(res, 401, { error: 'not_logged_in' })
+        return true
+      }
+      sendJson(res, 200, { ride: boardRide(matches, user.username) })
       return true
     }
 
@@ -155,6 +203,7 @@ export function createApi(options: ApiOptions): ApiHandler {
         return true
       }
       resetMatch(matches)
+      resetRides(matches)
       sendJson(res, 200, { ok: true })
       return true
     }

@@ -65,6 +65,8 @@ export type MatchRecord = {
   openedAt: string | null
   // 等待規則：見 hold.ts。
   holdMode: HoldMode
+  // 第一次寫成 settled 或 solo 的時間。叫車確認的 1 分鐘從這裡起算（ride.ts）。
+  settledAt?: string | null
   // 成團後整趟共乘的距離、時間、總車資（一台車一次跳表）。沒有共乘時為 null。
   trip: TripSummary | null
 }
@@ -80,6 +82,8 @@ export type TripSummary = {
   tariffId: string
   // 叫哪一種車（依全團需求）。
   vehicle: VehicleId
+  // 車子從第一個上車點出發後，幾分鐘到每個人的上車點。
+  boardMinByRider: Partial<Record<RiderId, number>>
 }
 
 export type MatchSeed = {
@@ -368,6 +372,7 @@ function summaryOf(trip: ReturnType<typeof sharedTrip>, riders: MatchRider[]): T
     meter: trip.meter,
     tariffId: trip.tariffId,
     vehicle: vehicleFor(riders.map(needOf))?.id ?? 'standard',
+    boardMinByRider: trip.boardMinByRider,
   }
 }
 

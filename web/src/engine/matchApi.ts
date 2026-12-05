@@ -62,12 +62,15 @@ export async function fetchMatch(): Promise<MatchRecord> {
 }
 
 // 取消：還在等就離開；已成團就拿掉自己，剩下的人由伺服器重算。
-export async function leaveMatch(): Promise<boolean> {
+// 已叫車時照規則收取消費。回傳取消費；失敗（例如已上車）時回 null。
+export async function leaveMatch(): Promise<{ fee: number } | null> {
   try {
     const response = await fetch('/api/match/leave', { method: 'POST', headers: authHeaders() })
-    return response.ok
+    if (!response.ok) return null
+    const body = (await response.json()) as { fee?: number }
+    return { fee: body.fee ?? 0 }
   } catch {
-    return false
+    return null
   }
 }
 

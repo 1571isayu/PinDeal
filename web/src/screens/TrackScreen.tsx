@@ -6,7 +6,10 @@ import { Screen, StepHeader } from '../components/Shell'
 import { fetchDrivingRoute, straightRoute } from '../directions'
 import { bookingMapView, sliceShareDrive } from '../engine/bookingMap'
 import { usernameForRider } from '../engine/match'
-import { fetchMatch } from '../engine/matchApi'
+import { fetchMatch, leaveMatch } from '../engine/matchApi'
+import { boardRide } from '../engine/rideApi'
+import { cancelNotice, minutesUntil, rideProgress, rideStatusCopy } from '../engine/rideCopy'
+import { useRide } from '../useRide'
 import { ownWalkCircles, payView, trackFare } from '../engine/matchView'
 import { soloFareFromDemand } from '../engine/taxiTariff'
 import { placesOf } from '../components/RequirePlaces'
@@ -20,9 +23,12 @@ export function TrackScreen() {
   const { you, resetTrip, match, absorbMatch } = useTrip()
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const view = match ? payView(match, username) : null
-  const fare = trackFare(match, username, soloFareFromDemand(you))
-  const [t, setT] = useState(0)
-  const [eta, setEta] = useState(6)
+  const { ride, nowMs, setRide } = useRide()
+  const fare = ride?.charged ?? ride?.payable ?? trackFare(match, username, soloFareFromDemand(you))
+  const [busy, setBusy] = useState(false)
+  const t = rideProgress(ride, nowMs)
+  const eta = minutesUntil(ride?.pickupAt ?? null, nowMs)
+  const finished = ride?.status === 'done' || ride?.status === 'cancelled' || ride?.status === 'no_show'
   const { origin, destination } = placesOf(you)
   const booking = useMemo(
     () => bookingMapView(match, username, origin, destination),
@@ -59,35 +65,48 @@ export function TrackScreen() {
     }
   }, [absorbMatch, view])
 
-  useEffect(() => {
-    const move = window.setInterval(() => {
-      setT((prev) => Math.min(1, prev + 0.006))
-    }, 400)
-    const clock = window.setInterval(() => {
-      setEta((prev) => Math.max(1, prev - 1))
-    }, 8000)
-    return () => {
-      window.clearInterval(move)
-      window.clearInterval(clock)
-    }
-  }, [])
+  async function onBoard() {
+    setBusy(true)
+    const next = await boardRide()
+    setBusy(false)
+    if (next) setRide(next)
+  }
+
+  async function onCancel() {
+    setBusy(true)
+    const result = await leaveMatch()
+    setBusy(false)
+    if (result) setRide(ride ? { ...ride, status: 'cancelled', fee: result.fee } : null)
+  }
 
   const taxi: LatLng = interpolate(driveLine, t)
 
   return (
     <Screen>
-      <StepHeader title="Live trip" onBack={() => navigate('/ride/pay')} />
+      <StepHeader title="Live trip" onBack={() => navigate('/')} />
       <div className="scroll">
         <div className="eta-bar">
           <div>
             <p className="eyebrow">Taxi ETA</p>
-            <strong>{eta} min</strong>
+            <strong>{ride?.status === 'dispatched' ? `${eta} min` : ride?.status === 'arrived' ? 'Here' : '—'}</strong>
           </div>
           <div>
-            <p className="eyebrow">Your fare</p>
+            <p className="eyebrow">{ride?.status === 'done' ? 'Charged' : 'Your fare'}</p>
             <strong>NT${fare}</strong>
           </div>
         </div>
+        {ride?.taxi ? (
+          <article className="taxi-info">
+            <strong className="taxi-plate">{ride.taxi.plate}</strong>
+            <span>
+              {ride.taxi.color} {ride.taxi.model} ({ride.taxi.year})
+              {ride.taxi.accessible ? ' · Wheelchair accessible' : ''}
+            </span>
+            <span>
+              {ride.taxi.driverName} · ★ {ride.taxi.rating.toFixed(1)} · License {ride.taxi.driverLicense}
+            </span>
+          </article>
+        ) : null}
         <div className="map-wrap tall">
           <MapCanvas
             stops={booking.stops}
@@ -99,20 +118,35 @@ export function TrackScreen() {
             walkPolylines={booking.walkPolylines}
           />
         </div>
-        <p className="status-line">Your taxi is on the way. Only your fare and route are shown.</p>
+        <p className="status-line">{ride ? rideStatusCopy(ride, nowMs) : 'Loading your taxi…'}</p>
         <p className="status-line">{boardLine}</p>
       </div>
       <div className="dock">
-        <button
-          type="button"
-          className="cta"
-          onClick={() => {
-            resetTrip()
-            navigate('/')
-          }}
-        >
-          End demo
-        </button>
+        {ride?.status === 'arrived' ? (
+          <button type="button" className="cta" disabled={busy} onClick={() => void onBoard()}>
+            I&apos;m in the taxi
+          </button>
+        ) : null}
+        {finished ? (
+          <button
+            type="button"
+            className="cta"
+            onClick={() => {
+              resetTrip()
+              navigate('/')
+            }}
+          >
+            Done
+          </button>
+        ) : null}
+        {ride && !finished && ride.status !== 'on_board' ? (
+          <>
+            <button type="button" className="ghost-btn" disabled={busy} onClick={() => void onCancel()}>
+              Cancel ride
+            </button>
+            <p className="ride-note">{cancelNotice(ride, nowMs)}</p>
+          </>
+        ) : null}
       </div>
     </Screen>
   )

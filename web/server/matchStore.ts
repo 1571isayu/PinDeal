@@ -101,8 +101,11 @@ function rowToRecord(row: { id: number; record_json: string }): MatchRecord {
 }
 
 // 新的團（id 為空）新增一列，舊的團更新原本那列。回傳帶有 id 的團。
-export function writeMatch(store: MatchStore, record: MatchRecord, nowMs = Date.now()): MatchRecord {
+export function writeMatch(store: MatchStore, input: MatchRecord, nowMs = Date.now()): MatchRecord {
   const now = new Date(nowMs).toISOString()
+  // 第一次寫成 settled 或 solo 時記下成交時間（叫車確認從這裡起算）。
+  const record =
+    input.status !== 'collecting' && !input.settledAt ? { ...input, settledAt: now } : input
   const save = store.transaction((): MatchRecord => {
     let id = record.id
     if (id && store.prepare('SELECT 1 FROM matches WHERE id = ?').get(Number(id))) {
@@ -297,7 +300,7 @@ export async function rideSolo(
   const join = record?.joins.find((item) => sameUser(item.username, username))
   if (!join) return null
   await leaveMatch(store, username, options)
-  return writeMatch(store, { ...runMatch([toSeed(join)], nowOf(options)), id: '' }, nowOf(options))
+  return writeMatch(store, { ...runMatch([toSeed(join)], nowOf(options)), id: '', holdMode: holdModeOf([join]) }, nowOf(options))
 }
 
 function hasMember(group: MatchRecord, username: Username): boolean {
@@ -321,7 +324,8 @@ async function settle(
 ): Promise<MatchRecord> {
   const record = runMatch(joins.map(toSeed), nowOf(options))
   const next = await applyTheaterRewrite(record, options)
-  return writeMatch(store, { ...next, id: current.id }, nowOf(options))
+  // 成交後保留等待規則（demo 團的叫車模擬時間會縮短，見 ride.ts）。
+  return writeMatch(store, { ...next, id: current.id, holdMode: holdModeOf(joins) }, nowOf(options))
 }
 
 async function applyTheaterRewrite(

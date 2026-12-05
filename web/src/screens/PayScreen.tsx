@@ -7,6 +7,9 @@ import { fetchDrivingRoute, straightRoute, type DrivingRoute } from '../directio
 import { bookingMapView, sliceShareDrive } from '../engine/bookingMap'
 import { usernameForRider } from '../engine/match'
 import { fetchMatch, leaveMatch, MATCH_POLL_MS } from '../engine/matchApi'
+import { confirmRide } from '../engine/rideApi'
+import { cancelNotice, isTaxiOnTheWay, rideStatusCopy } from '../engine/rideCopy'
+import { useRide } from '../useRide'
 import { ownWalkCircles, payView } from '../engine/matchView'
 import { placesOf } from '../components/RequirePlaces'
 import { youAreNthRiderCopy } from '../labels'
@@ -37,8 +40,12 @@ function PaxBadge({ count }: { count: number }) {
 
 export function PayScreen() {
   const navigate = useNavigate()
-  const { match, absorbMatch, pay, paid, you, resetTrip } = useTrip()
+  const { match, absorbMatch, you, resetTrip } = useTrip()
   const [leaving, setLeaving] = useState(false)
+  const [calling, setCalling] = useState(false)
+  const [cancelNote, setCancelNote] = useState('')
+  const { ride, nowMs, setRide } = useRide()
+  const ended = ride?.status === 'cancelled' || ride?.status === 'no_show'
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const { origin, destination } = placesOf(you)
   const booking = useMemo(
@@ -51,9 +58,9 @@ export function PayScreen() {
   const view = match ? payView(match, username) : null
   const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
 
-  // 叫車前定時更新：同團有人取消時，伺服器會重算，這裡要拿到新的車資。
+  // 定時更新：同團有人取消時，伺服器會重算，這裡要拿到新的車資與路線。
   useEffect(() => {
-    if (paid) return
+    if (ended) return
     let cancelled = false
     const pull = () => {
       void fetchMatch()
@@ -68,14 +75,28 @@ export function PayScreen() {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [absorbMatch, paid])
+  }, [absorbMatch, ended])
+
+  // 派車後到 Track 頁看車。
+  useEffect(() => {
+    if (isTaxiOnTheWay(ride)) navigate('/ride/track')
+  }, [navigate, ride])
 
   async function onCancel() {
     setLeaving(true)
-    await leaveMatch()
+    const result = await leaveMatch()
     setLeaving(false)
+    if (!result) return
     resetTrip()
     navigate('/ride/details')
+  }
+
+  async function onCallTaxi() {
+    setCalling(true)
+    const next = await confirmRide()
+    setCalling(false)
+    if (next) setRide(next)
+    else setCancelNote('Could not call a taxi. Try again.')
   }
 
   useEffect(() => {
@@ -125,26 +146,44 @@ export function PayScreen() {
                 <p className="taxi-ok">If no car is nearby, search expands to more taxis.</p>
               </div>
             </div>
-            {view ? <strong className="taxi-fare">NT${view.fare}</strong> : null}
+            {view ? (
+              <div className="taxi-price">
+                <strong className="taxi-fare">NT${ride?.payable ?? view.fare}</strong>
+                {ride?.lockedFare != null ? <small>Fixed fare. It will not go up.</small> : null}
+              </div>
+            ) : null}
           </article>
+          {ride ? <p className="ride-status">{rideStatusCopy(ride, nowMs)}</p> : null}
           <div className="pay-row">
-            <span>LINE Pay (****)</span>
-            <span>No coupon</span>
+            <span>Test payment (no real charge)</span>
+            <span>Charged after drop-off</span>
           </div>
-          <button
-            type="button"
-            className="cta"
-            onClick={() => {
-              pay()
-              navigate('/ride/track')
-            }}
-          >
-            {paid ? 'Track your taxi' : 'Call taxi now'}
-          </button>
-          {paid ? null : (
-            <button type="button" className="ghost-btn" disabled={leaving} onClick={() => void onCancel()}>
-              Cancel ride
+          {ended ? (
+            <button
+              type="button"
+              className="cta"
+              onClick={() => {
+                resetTrip()
+                navigate('/ride/details')
+              }}
+            >
+              Back to start
             </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="cta"
+                disabled={!view || calling || ride?.status === 'waiting_others'}
+                onClick={() => void onCallTaxi()}
+              >
+                {ride?.status === 'waiting_others' ? 'Waiting for other riders' : `Call taxi now · NT$${ride?.payable ?? view?.fare ?? 0}`}
+              </button>
+              <button type="button" className="ghost-btn" disabled={leaving} onClick={() => void onCancel()}>
+                Cancel ride
+              </button>
+              <p className="ride-note">{cancelNote || cancelNotice(ride, nowMs)}</p>
+            </>
           )}
         </div>
       </div>

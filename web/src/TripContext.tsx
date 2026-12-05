@@ -18,13 +18,11 @@ import type { Place, RiderDemand, SavedSlot, SavedSlotId } from './types'
 
 type TripContextValue = {
   you: RiderDemand
-  paid: boolean
   match: MatchRecord | null
   savedSlots: SavedSlot[]
   recents: Place[]
   joinCurrentMatch: (body: MatchJoinBody) => Promise<JoinMatchResult>
   absorbMatch: (record: MatchRecord) => void
-  pay: () => void
   resetTrip: () => void
   logout: () => void
   // 依登入的帳號重新載入設定頁資料（demo 人設、上次的設定或空白）。
@@ -55,7 +53,6 @@ function youFromSession(): RiderDemand {
 export function TripProvider({ children }: { children: ReactNode }) {
   const [you, setYou] = useState<RiderDemand>(youFromSession)
   const [setupLoading, setSetupLoading] = useState(needsSavedSetup)
-  const [paid, setPaid] = useState(false)
   const [match, setMatch] = useState<MatchRecord | null>(null)
   const [savedSlots, setSavedSlots] = useState<SavedSlot[]>(EMPTY_SLOTS)
   const [recents, setRecents] = useState<Place[]>([])
@@ -85,13 +82,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
     setRecents((prev) => [place, ...prev.filter((item) => item.id !== place.id)].slice(0, 6))
   }, [])
 
-  const pay = useCallback(() => {
-    setPaid(true)
-  }, [])
-
   const resetTrip = useCallback(() => {
     setMatch(null)
-    setPaid(false)
     // demo 帳號每次新行程都回到人設。一般帳號保留目前的設定。
     const preset = readSessionRiderId()
     if (preset) setYou(cloneRider(preset))
@@ -101,7 +93,6 @@ export function TripProvider({ children }: { children: ReactNode }) {
     void logoutOnServer()
     clearSessionUsername()
     setMatch(null)
-    setPaid(false)
     setYou(blankDemand())
   }, [])
 
@@ -142,13 +133,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const value = useMemo<TripContextValue>(
     () => ({
       you,
-      paid,
       match,
       savedSlots,
       recents,
       joinCurrentMatch,
       absorbMatch,
-      pay,
       resetTrip,
       logout,
       restoreYou,
@@ -159,13 +148,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
     }),
     [
       you,
-      paid,
       match,
       savedSlots,
       recents,
       joinCurrentMatch,
       absorbMatch,
-      pay,
       resetTrip,
       logout,
       restoreYou,

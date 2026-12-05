@@ -1,6 +1,6 @@
 import { blankDemand } from '../src/data.ts'
 import { projectOntoSegment } from '../src/engine/corridor.ts'
-import { letterAt, normalizeUsername, type MatchRecord, type MatchRider, type OfferSlice } from '../src/engine/match.ts'
+import { letterAt, normalizeUsername, type MatchRecord, type MatchRider, type OfferSlice, type Username } from '../src/engine/match.ts'
 import { parseDemand } from '../src/engine/parse.ts'
 import type { MatchJoinBody, RoutePageSnapshot } from '../src/engine/routePage.ts'
 import type { ShareRoutePlan } from '../src/engine/shareRoute.ts'
@@ -20,7 +20,14 @@ export function riderView(record: MatchRecord, username: string): MatchRecord {
     riders: record.riders.map((rider) =>
       sameUser(rider.username, me) ? rider : hiddenRider(rider, record.sharePlan),
     ),
-    trip: record.trip ? { ...record.trip, meter: 0 } : null,
+    trip: record.trip
+      ? {
+          ...record.trip,
+          meter: 0,
+          // 只留自己的上車時間。
+          boardMinByRider: ownBoardMin(record, me),
+        }
+      : null,
   }
 }
 
@@ -101,4 +108,10 @@ function hiddenRider(rider: MatchRider, plan: ShareRoutePlan | null): MatchRider
     finalRideMin: 0,
     finalFare: 0,
   }
+}
+
+function ownBoardMin(record: MatchRecord, me: Username): Partial<Record<RiderId, number>> {
+  const mine = record.riders.find((rider) => sameUser(rider.username, me))
+  const minutes = mine ? record.trip?.boardMinByRider[mine.riderId] : undefined
+  return mine && minutes != null ? { [mine.riderId]: minutes } : {}
 }

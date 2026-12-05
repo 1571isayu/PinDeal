@@ -28,6 +28,8 @@ export type SharedTrip = {
   tariffId: string
   // 每個人從上車到下車坐了幾分鐘。
   rideMinByRider: Partial<Record<RiderId, number>>
+  // 車子從第一個上車點出發後，幾分鐘到此人的上車點。
+  boardMinByRider: Partial<Record<RiderId, number>>
 }
 
 type Stop = { point: LatLng; t: number }
@@ -105,12 +107,14 @@ export function sharedTrip(riders: SharedTripRider[], plan: ShareRoutePlan, atMs
   })
 
   const rideMinByRider: Partial<Record<RiderId, number>> = {}
+  const boardMinByRider: Partial<Record<RiderId, number>> = {}
   for (const { riderId } of riders) {
     const snap = plan.byRider[riderId]
     if (!snap) continue
     const from = indexOfPoint(stops, snap.board)
     const to = indexOfPoint(stops, snap.alight)
     rideMinByRider[riderId] = Math.max(1, Math.round(minutesBetween(Math.min(from, to), Math.max(from, to))))
+    boardMinByRider[riderId] = Math.round(minutesBetween(0, Math.min(from, to)))
   }
-  return { distanceKm, durationMin, meter, tariffId: tariff.id, rideMinByRider }
+  return { distanceKm, durationMin, meter, tariffId: tariff.id, rideMinByRider, boardMinByRider }
 }
