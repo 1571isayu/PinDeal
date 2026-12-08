@@ -90,6 +90,14 @@ export const PLACES: Record<string, Place> = {
     lat: 25.0298,
     lng: 121.5359,
   },
+  techBuilding: {
+    id: 'techBuilding',
+    name: '捷運科技大樓站',
+    address: '臺北市大安區復興南路二段235號',
+    keywords: '科技大樓 科技大樓站 Technology Building',
+    lat: 25.0261,
+    lng: 121.5436,
+  },
   taipeiStation: {
     id: 'taipeiStation',
     name: '臺北車站',
@@ -126,13 +134,13 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     name: 'Yu',
     title: 'Ms.',
     rawText:
-      '21:40 前要到，有點趕。',
+      '等一下要開會，有點趕。',
     origin: PLACES.ntue,
     destination: PLACES.taipeiStation,
     latestArrival: '21:40',
     maxWaitMin: 10,
-    maxWalkMin: 12,
-    maxDetourMin: 20,
+    maxWalkMin: 5,
+    maxDetourMin: 1,
     luggageCount: 0,
     accessibility: false,
     extraDemand: '',
@@ -153,8 +161,8 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     destination: PLACES.zhongshan,
     latestArrival: '08:00',
     maxWaitMin: 15,
-    maxWalkMin: 15,
-    maxDetourMin: 18,
+    maxWalkMin: 8,
+    maxDetourMin: 10,
     luggageCount: 0,
     accessibility: false,
     extraDemand: '',
@@ -171,12 +179,12 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Ms.',
     rawText:
       '兩個大行李箱，上下車需要一點時間。',
-    origin: PLACES.daanPark,
-    destination: PLACES.ximending,
+    origin: PLACES.techBuilding,
+    destination: PLACES.taipeiStation,
     latestArrival: '07:40',
     maxWaitMin: 12,
-    maxWalkMin: 15,
-    maxDetourMin: 15,
+    maxWalkMin: 5,
+    maxDetourMin: 5,
     luggageCount: 2,
     accessibility: false,
     extraDemand: '',
@@ -253,29 +261,36 @@ export function cloneRider(id: RiderId): RiderDemand {
 // 測試用的新竹走廊人設：需求跟 demo 人設一樣，但上下車點、步行上限、備註是舊的新竹版本。
 // 引擎與伺服器的情境測試（牆、pitch、成團）是照這組固定的位置調的，
 // 所以改 demo 地點時，這些測試不會跟著變。
-const HSINCHU_TRIPS: Record<RiderId, Pick<RiderDemand, 'origin' | 'destination' | 'maxWalkMin' | 'rawText'>> = {
+const HSINCHU_TRIPS: Record<
+  RiderId,
+  Pick<RiderDemand, 'origin' | 'destination' | 'maxWalkMin' | 'maxDetourMin' | 'rawText'>
+> = {
   A: {
     origin: PLACES.hsinchuStation,
     destination: PLACES.nthuGym,
     maxWalkMin: 8,
-    rawText: '21:40 前要到，有點趕。',
+    maxDetourMin: 20,
+    rawText: '等一下要開會，有點趕。',
   },
   B: {
     origin: PLACES.hsinchuBeida,
     destination: PLACES.nthuLibrary,
     maxWalkMin: 10,
+    maxDetourMin: 18,
     rawText: '',
   },
   C: {
     origin: PLACES.hsinchuDongmen,
     destination: PLACES.nthuMainGate,
     maxWalkMin: 6,
+    maxDetourMin: 15,
     rawText: '兩個大行李箱，上下車需要一點時間。',
   },
   D: {
     origin: PLACES.hsinchuStation,
     destination: PLACES.nthuGym,
     maxWalkMin: 10,
+    maxDetourMin: 10,
     rawText: '',
   },
 }

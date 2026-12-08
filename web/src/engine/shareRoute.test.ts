@@ -37,7 +37,7 @@ describe('planShareRoute', () => {
     expect(planShareRoute([inputOf('A', yuP, yuD, 8), far])).toBeNull()
   })
 
-  it('同一走廊端點，每人在自己 Max walk 內扣到軸上', () => {
+  it('同一走廊端點，每人在自己 Max walk 內扣到軸上；步行是上車前加下車後的合計', () => {
     const plan = planShareRoute([
       inputOf('A', yuP, yuD, 8),
       inputOf('B', linP, linD, 10),
@@ -52,8 +52,8 @@ describe('planShareRoute', () => {
     expect(lin).toBeDefined()
     expect(chiang).toBeDefined()
     if (!yu || !lin || !chiang) return
-    expect(yu.walkMin).toBe(Math.max(walkMinBetween(yuP, yu.board), walkMinBetween(yuD, yu.alight)))
-    expect(lin.walkMin).toBe(Math.max(walkMinBetween(linP, lin.board), walkMinBetween(linD, lin.alight)))
+    expect(yu.walkMin).toBe(walkMinBetween(yuP, yu.board) + walkMinBetween(yuD, yu.alight))
+    expect(lin.walkMin).toBe(walkMinBetween(linP, lin.board) + walkMinBetween(linD, lin.alight))
     expect(yu.walkMin).toBeLessThanOrEqual(8)
     expect(lin.walkMin).toBeLessThanOrEqual(10)
     expect(chiang.walkMin).toBeLessThanOrEqual(6)

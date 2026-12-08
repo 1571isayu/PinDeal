@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POSTER_RIDERS } from '../data'
+import { cloneHsinchuRider } from '../data'
 import {
   circlesIntersect,
   commonMeetPoint,
@@ -52,9 +52,9 @@ describe('groupHasCommonIntersection', () => {
     expect(groupHasCommonIntersection([a, b, c])).toBe(false)
   })
 
-  it('四人預設上車圈與下車圈都有共同交集', () => {
+  it('新竹走廊四人的上車圈與下車圈都有共同交集', () => {
     const origins = (['A', 'B', 'C', 'D'] as const).map((id) => {
-      const rider = POSTER_RIDERS[id]
+      const rider = cloneHsinchuRider(id)
       return riderCircles(
         rider.origin!,
         rider.destination!,
@@ -62,7 +62,7 @@ describe('groupHasCommonIntersection', () => {
       ).origin
     })
     const dests = (['A', 'B', 'C', 'D'] as const).map((id) => {
-      const rider = POSTER_RIDERS[id]
+      const rider = cloneHsinchuRider(id)
       return riderCircles(
         rider.origin!,
         rider.destination!,
@@ -111,7 +111,7 @@ describe('commonMeetPoint', () => {
 
   it('四人預設走廊兩端都有點且落在每一圈內', () => {
     const origins = (['A', 'B', 'C', 'D'] as const).map((id) => {
-      const rider = POSTER_RIDERS[id]
+      const rider = cloneHsinchuRider(id)
       return riderCircles(
         rider.origin!,
         rider.destination!,
@@ -119,7 +119,7 @@ describe('commonMeetPoint', () => {
       ).origin
     })
     const dests = (['A', 'B', 'C', 'D'] as const).map((id) => {
-      const rider = POSTER_RIDERS[id]
+      const rider = cloneHsinchuRider(id)
       return riderCircles(
         rider.origin!,
         rider.destination!,

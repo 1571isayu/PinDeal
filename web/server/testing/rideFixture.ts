@@ -1,4 +1,4 @@
-import { cloneRider } from '../../src/data.ts'
+import { cloneHsinchuRider as cloneRider } from '../../src/data.ts'
 import { runMatch, usernameForRider, type MatchRecord, type MatchSeed } from '../../src/engine/match.ts'
 import { snapshotRoutePage } from '../../src/engine/routePage.ts'
 import { openMatchStore, writeMatch, type MatchStore } from '../matchStore.ts'

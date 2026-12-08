@@ -183,13 +183,13 @@ describe('runMatch', () => {
   it('多數採用 v2 時，會讓人撞牆的 pitch 不採用，沒有人被踢', () => {
     const record = runMatch([
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
-      seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
+      seedFrom('B', { maxWalkMin: 3, maxDetourMin: 18, priority: 'price' }),
       seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
     ])
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     expect(record.adopted).toBe('v2')
     expect(record.status).toBe('settled')
-    // Lin 的 pitch 要多走 2 分，超過 maxWalkMin 1，所以仲裁不採用。
+    // Lin 的 pitch 要多走 2 分，超過 maxWalkMin 3（v1 已經走 3 分），所以仲裁不採用。
     expect(lin?.pitchHeld).toBe(true)
     expect(lin?.v2.walkMin).toBe(lin?.v1.walkMin)
     expect(record.riders.every((rider) => !rider.kicked)).toBe(true)

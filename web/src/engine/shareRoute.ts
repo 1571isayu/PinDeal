@@ -44,11 +44,12 @@ export function planShareRoute(riders: ShareRiderInput[]): ShareRoutePlan | null
   for (const rider of riders) {
     const board = personalMeetOnSpine(rider.pickup, rider.originCircle, spineA, spineB)
     const alight = personalMeetOnSpine(rider.dropoff, rider.destCircle, spineA, spineB)
-    const raw = Math.max(walkMinBetween(rider.pickup, board), walkMinBetween(rider.dropoff, alight))
+    // 步行上限是上車前加下車後的「合計」。每一端單獨不會超過上限（步行圈半徑就是上限），
+    // 但兩端加起來可能超過；超過時這個人撞牆，由 fitV1 改成自己搭，不在這裡偷偷壓低。
     byRider[rider.riderId] = {
       board,
       alight,
-      walkMin: Math.min(rider.maxWalkMin, raw),
+      walkMin: walkMinBetween(rider.pickup, board) + walkMinBetween(rider.dropoff, alight),
     }
   }
   return { spineA, spineB, byRider }

@@ -91,7 +91,7 @@ export function PrefsScreen() {
               <PrefIcon kind="walk" />
             </span>
             <div className="pref-copy">
-              <h3>{tr('Max walk at each end', '上下車各最多走')}</h3>
+              <h3>{tr('Max walk in total', '走路最多（上下車合計）')}</h3>
             </div>
             <strong className="pref-walk-val">
               {walkMin} {tr('min', '分鐘')}

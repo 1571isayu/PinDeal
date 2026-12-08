@@ -9,12 +9,12 @@ describe('我最在意的選項', () => {
 })
 
 describe('步行範圍與最壞情況', () => {
-  it('步行拉桿 5–15 分鐘', () => {
-    expect([WALK_MIN, WALK_MAX]).toEqual([5, 15])
+  it('步行拉桿 0–15 分鐘（上下車合計）', () => {
+    expect([WALK_MIN, WALK_MAX]).toEqual([0, 15])
   })
 
-  it('最壞晚到 = 上車前走 + 車上多坐 + 下車後走', () => {
-    expect(worstDelayMin(8, 6)).toBe(22)
+  it('最壞晚到 = 走路合計 + 車上多坐', () => {
+    expect(worstDelayMin(8, 6)).toBe(14)
     expect(worstDelayMin(0, 10)).toBe(10)
   })
 })

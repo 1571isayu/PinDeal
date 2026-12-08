@@ -181,7 +181,7 @@ export function DetailsScreen() {
             <label className="route-pref">
               <span className="route-pref-top">
                 <img src={walkIcon} alt="" />
-                {tr('Max walk at each end', '上下車各最多走')}
+                {tr('Max walk in total', '走路最多（上下車合計）')}
                 <b>
                   {walkMin} {tr('min', '分鐘')}
                 </b>
@@ -201,8 +201,8 @@ export function DetailsScreen() {
               ) : (
                 <small className="route-pref-note">
                   {tr(
-                    `Before pickup and after dropoff, each up to this time (${WALK_MIN}–${WALK_MAX} min).`,
-                    `上車前、下車後各算一次，各自不超過這個時間（${WALK_MIN}–${WALK_MAX} 分鐘）。`,
+                    `Walk to the pickup plus walk from the dropoff, together (${WALK_MIN}–${WALK_MAX} min).`,
+                    `走到上車點加上下車後走到目的地，兩段加起來（${WALK_MIN}–${WALK_MAX} 分鐘）。`,
                   )}
                 </small>
               )}
@@ -210,8 +210,8 @@ export function DetailsScreen() {
 
             <p className="route-worst">
               {tr(
-                `At most about ${worst} min later than riding alone (walk ${walkMin} + taxi ${you.maxDetourMin} + walk ${walkMin}).`,
-                `最多可能比自己搭晚約 ${worst} 分鐘到（走 ${walkMin} + 多坐 ${you.maxDetourMin} + 走 ${walkMin}）。`,
+                `At most about ${worst} min later than riding alone (walk ${walkMin} + taxi ${you.maxDetourMin}).`,
+                `最多可能比自己搭晚約 ${worst} 分鐘到（走路 ${walkMin} + 多坐 ${you.maxDetourMin}）。`,
               )}
             </p>
 

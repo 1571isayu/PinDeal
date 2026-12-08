@@ -9,11 +9,11 @@ export const PRIORITY_OPTIONS: { value: Priority | null; en: string; zh: string 
   { value: 'direct', en: 'Fewer detours', zh: '少繞路' },
 ]
 
-// 步行拉桿的範圍（上車前、下車後各算一次）。
-export const WALK_MIN = 5
+// 步行拉桿的範圍：上車前加下車後的合計。
+export const WALK_MIN = 0
 export const WALK_MAX = 15
 
-// 最壞情況比自己搭晚多久到：上車前走 + 車上多坐 + 下車後走。
+// 最壞情況比自己搭晚多久到：走路合計 + 車上多坐。
 export function worstDelayMin(walkMin: number, extraRideMin: number): number {
-  return walkMin * 2 + extraRideMin
+  return walkMin + extraRideMin
 }

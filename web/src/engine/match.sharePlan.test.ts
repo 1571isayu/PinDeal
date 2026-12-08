@@ -80,7 +80,7 @@ describe('runMatch sharePlan', () => {
   it('pitch 不採用而沒有人被踢時，sharePlan 與 finalWalkMin 來自原三人計畫', () => {
     const seeds = [
       seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
-      seedFrom('B', { maxWalkMin: 1, maxDetourMin: 18, priority: 'price' }),
+      seedFrom('B', { maxWalkMin: 3, maxDetourMin: 18, priority: 'price' }),
       seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
     ]
     const record = runMatch(seeds)

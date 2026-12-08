@@ -34,13 +34,13 @@ describe('台北 demo 人設', () => {
     expect(['A', 'B', 'C', 'D'].map((id) => cloneRider(id as 'A').origin?.name)).toEqual([
       '國立臺北教育大學',
       '國北教大實小',
-      '大安森林公園',
+      '捷運科技大樓站',
       '國立臺北教育大學',
     ])
     expect(['A', 'B', 'C', 'D'].map((id) => cloneRider(id as 'A').destination?.name)).toEqual([
       '臺北車站',
       '中山',
-      '西門町商圈',
+      '臺北車站',
       '臺北車站',
     ])
   })
@@ -59,8 +59,8 @@ describe('台北 demo 人設', () => {
     }
   })
 
-  it('2、3、4 人都能共乘成團，用台北的費率', () => {
-    for (const ids of [['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D']] as const) {
+  it('三人（Yu、Lin、Chiang）與四人都能共乘成團，用台北的費率', () => {
+    for (const ids of [['A', 'B', 'C'], ['A', 'C'], ['B', 'C'], ['A', 'B', 'C', 'D']] as const) {
       const record = runMatch(ids.map(seedFrom), DAY)
       expect(record.status).toBe('settled')
       expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
