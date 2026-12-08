@@ -155,7 +155,7 @@ describe('matchStore', () => {
     expect(record.status).toBe('collecting')
     expect(record.riders).toEqual([])
     expect(record.joins).toHaveLength(3)
-    expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin', 'Chiang'])
+    expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin', 'Isa'])
     expect(record.lastJoinAt).toBe(isoAt(T0 + 2000))
   })
 
@@ -209,7 +209,7 @@ describe('matchStore', () => {
     expect(next.status).toBe('collecting')
     expect(next.riders).toEqual([])
     expect(next.joins).toHaveLength(1)
-    expect(next.joins[0]?.username).toBe('Chiang')
+    expect(next.joins[0]?.username).toBe('Isa')
     expect(next.joins[0]?.routePage).toEqual(joinBody('C').routePage)
     expect(next.lastJoinAt).toBe(isoAt(T0))
   })
@@ -234,7 +234,7 @@ describe('matchStore', () => {
     expect(fourth.status).toBe(engine.status)
     expect(['settled', 'solo']).toContain(fourth.status)
     expect(fourth.riders).toHaveLength(4)
-    expect(fourth.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Chiang', 'Yang'])
+    expect(fourth.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Isa', 'Maggie'])
     expect(fourth.lastJoinAt).toBeNull()
   })
 
@@ -354,12 +354,12 @@ describe('matchStore', () => {
   it('兩人 idle 到期後第 3 人開新團', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
-    const chiang = await joinMatch(store, joinBody('C'), { nowMs: T0 + 1000 + HOLD_IDLE_MS })
-    expect(chiang.status).toBe('collecting')
-    expect(chiang.joins).toHaveLength(1)
-    expect(chiang.joins[0]?.username).toBe('Chiang')
-    expect(chiang.riders).toEqual([])
-    expect(readMatch(store).joins.map((join) => join.username)).toEqual(['Chiang'])
+    const isa = await joinMatch(store, joinBody('C'), { nowMs: T0 + 1000 + HOLD_IDLE_MS })
+    expect(isa.status).toBe('collecting')
+    expect(isa.joins).toHaveLength(1)
+    expect(isa.joins[0]?.username).toBe('Isa')
+    expect(isa.riders).toEqual([])
+    expect(readMatch(store).joins.map((join) => join.username)).toEqual(['Isa'])
   })
 
   it('搜尋到的地點（不在 data.ts 裡）直接存在需求裡，flushHold 可 settle', async () => {
@@ -377,7 +377,7 @@ describe('matchStore', () => {
         adopted: 'solo',
         joins: [
           {
-            username: 'Yang',
+            username: 'Maggie',
             demand,
             routePage: pageFromDemand(demand, demand.origin!, osmDrop),
           },
@@ -390,7 +390,7 @@ describe('matchStore', () => {
     const record = await flushHold(store, { nowMs: T0 + HOLD_IDLE_MS })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
-    expect(record.riders[0]?.username).toBe('Yang')
+    expect(record.riders[0]?.username).toBe('Maggie')
     expect(record.riders[0]?.demand.destination?.name).toBe('National Tsing Hua University')
   })
 
@@ -409,7 +409,7 @@ describe('matchStore', () => {
     const record = await flushHold(store, { nowMs: T0 })
     expect(['settled', 'solo']).toContain(record.status)
     expect(record.riders).toHaveLength(4)
-    expect(record.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Chiang', 'Yang'])
+    expect(record.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Isa', 'Maggie'])
     expect(readMatch(store).status).toBe(record.status)
   })
 })

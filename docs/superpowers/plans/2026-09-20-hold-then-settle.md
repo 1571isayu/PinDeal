@@ -188,7 +188,7 @@ collecting 的 sys 行維持 `Waiting for nearby riders.` 與 `In the room: ...`
 - [x] 瀏覽器（先 `POST /api/match/reset`）：
   1. 只登 Yu → Match → 等 15s → 對白／Solo taxi → 可進 Pay
   2. reset；Yu 再 Lin（15s 內）→ Yu 畫面改配對倒數 → 再等 15s → 兩人同一團成交
-  3. reset；Yu／Lin／Chiang／Yang 在 15s 內依序加入 → 第 4 人進來立刻 4 人成交
+  3. reset；Yu／Lin／Isa／Maggie 在 15s 內依序加入 → 第 4 人進來立刻 4 人成交
   4. 圈不合回 409 `walk_circles_miss`，Yu 的 `lastJoinAt` 與倒數不重來
 
 ---

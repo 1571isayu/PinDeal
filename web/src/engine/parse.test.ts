@@ -41,7 +41,7 @@ describe('parseDemand', () => {
   })
 
   it('counts two large bags as at least 2', () => {
-    const parsed = parseDemand(POSTER_RIDERS.C)
+    const parsed = parseDemand(POSTER_RIDERS.D)
     expect(parsed.luggage).toBe(2)
     expect(parsed.extras).toContain('Needs trunk')
   })
@@ -56,7 +56,7 @@ describe('parseDemands', () => {
       POSTER_RIDERS.D,
     ])
     expect(parsed.map((item) => item.riderId)).toEqual(['A', 'B', 'C', 'D'])
-    expect(parsed[1]?.origin).toBe('國北教大實小')
+    expect(parsed[1]?.origin).toBe('臺北車站')
     expect(parsed[1]?.destination).toBe('桃園機場第二航廈')
   })
 })

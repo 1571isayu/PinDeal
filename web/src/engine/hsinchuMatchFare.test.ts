@@ -92,15 +92,15 @@ describe('hsinchu corridor fares', () => {
 
   it('圈仍相交但門較遠時，獨乘與共乘都比近距離走廊貴', () => {
     const yuP = { lat: 24.8018, lng: 120.9717 }
-    const chiangP = { lat: 24.8018, lng: 120.9796 }
+    const isaP = { lat: 24.8018, lng: 120.9796 }
     const yuD = { lat: 24.7956, lng: 120.9925 }
-    const chiangD = { lat: 24.7956, lng: 120.9998 }
+    const isaD = { lat: 24.7956, lng: 120.9998 }
     const yuKm = haversineKm(yuP, yuD)
-    const chiangKm = haversineKm(chiangP, chiangD)
+    const isaKm = haversineKm(isaP, isaD)
     const yuMin = Math.max(1, Math.round((yuKm / 28) * 60))
-    const chiangMin = Math.max(1, Math.round((chiangKm / 28) * 60))
+    const isaMin = Math.max(1, Math.round((isaKm / 28) * 60))
     const yu = cloneHsinchuRider('A')
-    const chiang = cloneHsinchuRider('C')
+    const isa = cloneHsinchuRider('C')
     const record = runMatch([
       {
         username: 'Yu',
@@ -119,40 +119,40 @@ describe('hsinchu corridor fares', () => {
         }),
       },
       {
-        username: 'Chiang',
-        demand: { ...chiang, maxWalkMin: 8 },
+        username: 'Isa',
+        demand: { ...isa, maxWalkMin: 8 },
         routePage: snapshotRoutePage({
-          pickup: { id: 'chiang-far-p', name: 'Chiang door', address: '', ...chiangP },
-          dropoff: { id: 'chiang-far-d', name: 'Chiang dest', address: '', ...chiangD },
-          soloDurationMin: chiangMin,
-          soloDistanceKm: Number(chiangKm.toFixed(1)),
-          extraTimeMin: chiang.maxDetourMin,
+          pickup: { id: 'isa-far-p', name: 'Isa door', address: '', ...isaP },
+          dropoff: { id: 'isa-far-d', name: 'Isa dest', address: '', ...isaD },
+          soloDurationMin: isaMin,
+          soloDistanceKm: Number(isaKm.toFixed(1)),
+          extraTimeMin: isa.maxDetourMin,
           maxWalkMin: 8,
-          bags: chiang.luggageCount,
-          accessible: chiang.accessibility,
-          extraPay: chiang.extraPay,
-          notes: chiang.rawText,
+          bags: isa.luggageCount,
+          accessible: isa.accessibility,
+          extraPay: isa.extraPay,
+          notes: isa.rawText,
         }),
       },
     ], DAY_MS)
     const yuR = record.riders.find((rider) => rider.username === 'Yu')
-    const chiangR = record.riders.find((rider) => rider.username === 'Chiang')
-    expect(haversineKm(yuP, chiangP)).toBeGreaterThan(0.75)
-    expect(groupHasCommonIntersection([yuR!.routePage.originCircle, chiangR!.routePage.originCircle])).toBe(true)
-    expect(groupHasCommonIntersection([yuR!.routePage.destCircle, chiangR!.routePage.destCircle])).toBe(true)
+    const isaR = record.riders.find((rider) => rider.username === 'Isa')
+    expect(haversineKm(yuP, isaP)).toBeGreaterThan(0.75)
+    expect(groupHasCommonIntersection([yuR!.routePage.originCircle, isaR!.routePage.originCircle])).toBe(true)
+    expect(groupHasCommonIntersection([yuR!.routePage.destCircle, isaR!.routePage.destCircle])).toBe(true)
     expect(record.status).toBe('settled')
     expect(yuR?.outcome).toBe('share')
-    expect(chiangR?.outcome).toBe('share')
+    expect(isaR?.outcome).toBe('share')
     // 門較遠，走廊計畫的步行較長。v2 的 comfort pitch 可以再少走 1 分。
     expect(yuR?.v1.walkMin).toBeGreaterThanOrEqual(5)
-    expect(chiangR?.v1.walkMin).toBeGreaterThanOrEqual(5)
+    expect(isaR?.v1.walkMin).toBeGreaterThanOrEqual(5)
     expect(yuR?.v1.soloFare).toBe(125)
-    expect(chiangR?.v1.soloFare).toBe(125)
+    expect(isaR?.v1.soloFare).toBe(125)
     // 兩人獨乘價相同，整趟共乘跳表平分。
-    expect(yuR?.finalFare).toBe(chiangR?.finalFare)
-    expect((yuR?.finalFare ?? 0) + (chiangR?.finalFare ?? 0)).toBe(record.trip?.meter)
+    expect(yuR?.finalFare).toBe(isaR?.finalFare)
+    expect((yuR?.finalFare ?? 0) + (isaR?.finalFare ?? 0)).toBe(record.trip?.meter)
     expect(yuR?.finalFare).toBeLessThan(yuR?.v1.soloFare ?? 0)
-    expect(chiangR?.finalFare).toBeLessThan(chiangR?.v1.soloFare ?? 0)
+    expect(isaR?.finalFare).toBeLessThan(isaR?.v1.soloFare ?? 0)
   })
 
   it('牆用同一費率：fare === soloFare 仍撞牆', () => {

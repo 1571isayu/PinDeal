@@ -100,14 +100,14 @@ export type WallInput = {
 }
 
 // demo 帳號。不需密碼。
-export const USERNAMES: DemoUsername[] = ['Yu', 'Chiang', 'Lin', 'Yang']
+export const USERNAMES: DemoUsername[] = ['Yu', 'Isa', 'Lin', 'Maggie']
 
 // demo 帳號對應 data.ts 的人設。不是團內代號：團內代號依加入順序決定，見 RIDER_LETTERS。
 export const USERNAME_TO_RIDER: Record<DemoUsername, RiderId> = {
   Yu: 'A',
   Lin: 'B',
-  Chiang: 'C',
-  Yang: 'D',
+  Isa: 'C',
+  Maggie: 'D',
 }
 
 const FARE_NUDGE = 8
@@ -145,9 +145,9 @@ export function usernameForRider(id: RiderId): DemoUsername {
     case 'B':
       return 'Lin'
     case 'C':
-      return 'Chiang'
+      return 'Isa'
     case 'D':
-      return 'Yang'
+      return 'Maggie'
     default: {
       const _exhaustive: never = id
       return _exhaustive
@@ -226,6 +226,13 @@ export function pitchFromDemand(demand: RiderDemand): Pitch | null {
 }
 
 // atMs：上車時間，用來判斷夜間加成。
+// 配對池用：這些人能不能一起坐一台車（車子放得下、路線排得出來、v1 沒有人撞牆）。
+export function shareFits(seeds: MatchSeed[], atMs: number = Date.now()): boolean {
+  if (seeds.length < 2) return true
+  const fitted = fitV1(seeds.map((seed, index) => prepareRider(seed, index, atMs)), atMs)
+  return fitted != null && fitted.dropped.length === 0
+}
+
 export function runMatch(seeds: MatchSeed[], atMs: number = Date.now()): MatchRecord {
   const prepared = seeds.map((seed, index) => prepareRider(seed, index, atMs))
   const joins = prepared.map(toJoin)

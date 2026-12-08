@@ -122,7 +122,7 @@ export const PLACES: Record<string, Place> = {
     lat: 25.0423,
     lng: 121.5075,
   },
-  // 去機場的 demo：大安區的鄰居一起搭小黃去桃園機場（約 45 公里）。
+  // 去機場的 demo：住在台北、新北不同地方的人一起搭車去桃園機場（約 30–40 公里），車子到每個人門口接。
   tpeT1: {
     id: 'tpeT1',
     name: '桃園機場第一航廈',
@@ -138,6 +138,30 @@ export const PLACES: Record<string, Place> = {
     keywords: '桃園機場 第二航廈 T2 Taoyuan Airport Terminal 2 TPE',
     lat: 25.0768,
     lng: 121.2328,
+  },
+  banqiaoStation: {
+    id: 'banqiaoStation',
+    name: '板橋車站',
+    address: '新北市板橋區縣民大道二段7號',
+    keywords: '板橋 板橋車站 Banqiao Station',
+    lat: 25.0143,
+    lng: 121.4637,
+  },
+  sanchongStation: {
+    id: 'sanchongStation',
+    name: '捷運三重站',
+    address: '新北市三重區捷運路36號',
+    keywords: '三重 三重站 Sanchong',
+    lat: 25.0556,
+    lng: 121.4847,
+  },
+  zhongxiaoFuxing: {
+    id: 'zhongxiaoFuxing',
+    name: '捷運忠孝復興站',
+    address: '臺北市大安區忠孝東路四段47號',
+    keywords: '忠孝復興 SOGO Zhongxiao Fuxing',
+    lat: 25.0416,
+    lng: 121.5437,
   },
 }
 
@@ -158,7 +182,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     maxWaitMin: 10,
     maxWalkMin: 5,
     maxDetourMin: 5,
-    luggageCount: 0,
+    luggageCount: 1,
     accessibility: false,
     extraDemand: '',
     priority: 'time',
@@ -174,13 +198,13 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Mr.',
     rawText:
       '',
-    origin: PLACES.ntueKids,
+    origin: PLACES.taipeiStation,
     destination: PLACES.tpeT2,
     latestArrival: '08:00',
     maxWaitMin: 15,
     maxWalkMin: 8,
     maxDetourMin: 15,
-    luggageCount: 0,
+    luggageCount: 1,
     accessibility: false,
     extraDemand: '',
     priority: 'price',
@@ -192,46 +216,46 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
   },
   C: {
     id: 'C',
-    name: 'Chiang',
+    name: 'Isa',
     title: 'Ms.',
     rawText:
-      '兩個大行李箱，上下車需要一點時間。',
-    origin: PLACES.techBuilding,
+      '行李有點重，不想拖著走太遠。',
+    origin: PLACES.ximending,
     destination: PLACES.tpeT2,
     latestArrival: '07:40',
     maxWaitMin: 12,
     maxWalkMin: 5,
     maxDetourMin: 10,
-    luggageCount: 2,
+    luggageCount: 1,
     accessibility: false,
     extraDemand: '',
     priority: 'walk',
     extraPay: false,
     privateFloor: {
       maxFare: 1000,
-      note: 'Must have a trunk. Cap 1000.',
+      note: 'Heavy bag. Cap 1000.',
     },
   },
   D: {
     id: 'D',
-    name: 'Yang',
-    title: 'Mr.',
+    name: 'Maggie',
+    title: 'Ms.',
     rawText:
-      '',
-    origin: PLACES.ntue,
+      '兩個大行李箱，上下車需要一點時間。',
+    origin: PLACES.banqiaoStation,
     destination: PLACES.tpeT2,
     latestArrival: '07:50',
     maxWaitMin: 8,
     maxWalkMin: 15,
     maxDetourMin: 15,
-    luggageCount: 0,
+    luggageCount: 2,
     accessibility: false,
     extraDemand: '',
     priority: 'direct',
     extraPay: false,
     privateFloor: {
       maxFare: 900,
-      note: 'Detour cap 15 min. Fare cap 900.',
+      note: 'Two big suitcases. Fare cap 900.',
     },
   },
 }
@@ -280,7 +304,7 @@ export function cloneRider(id: RiderId): RiderDemand {
 // 所以改 demo 地點時，這些測試不會跟著變。
 const HSINCHU_TRIPS: Record<
   RiderId,
-  Pick<RiderDemand, 'origin' | 'destination' | 'maxWalkMin' | 'maxDetourMin' | 'rawText'>
+  Pick<RiderDemand, 'origin' | 'destination' | 'maxWalkMin' | 'maxDetourMin' | 'rawText' | 'luggageCount'>
 > = {
   A: {
     origin: PLACES.hsinchuStation,
@@ -288,6 +312,7 @@ const HSINCHU_TRIPS: Record<
     maxWalkMin: 8,
     maxDetourMin: 20,
     rawText: '等一下要開會，有點趕。',
+    luggageCount: 0,
   },
   B: {
     origin: PLACES.hsinchuBeida,
@@ -295,6 +320,7 @@ const HSINCHU_TRIPS: Record<
     maxWalkMin: 10,
     maxDetourMin: 18,
     rawText: '',
+    luggageCount: 0,
   },
   C: {
     origin: PLACES.hsinchuDongmen,
@@ -302,6 +328,7 @@ const HSINCHU_TRIPS: Record<
     maxWalkMin: 6,
     maxDetourMin: 15,
     rawText: '兩個大行李箱，上下車需要一點時間。',
+    luggageCount: 2,
   },
   D: {
     origin: PLACES.hsinchuStation,
@@ -309,6 +336,7 @@ const HSINCHU_TRIPS: Record<
     maxWalkMin: 10,
     maxDetourMin: 10,
     rawText: '',
+    luggageCount: 0,
   },
 }
 

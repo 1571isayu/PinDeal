@@ -12,8 +12,8 @@ const yuPickup = PLACES.hsinchuStation
 const yuDropoff = PLACES.nthuGym
 const linPickup = PLACES.hsinchuBeida
 const linDropoff = PLACES.nthuLibrary
-const chiangPickup = PLACES.hsinchuDongmen
-const chiangDropoff = PLACES.nthuMainGate
+const isaPickup = PLACES.hsinchuDongmen
+const isaDropoff = PLACES.nthuMainGate
 
 function rider(username: Username, patch: Partial<MatchRider> = {}): MatchRider {
   return {
@@ -173,7 +173,7 @@ const settled: MatchRecord = recordOf('settled', [
     outcome: 'share',
     finalFare: 260,
   }),
-  withPlaces('Chiang', chiangPickup, chiangDropoff, {
+  withPlaces('Isa', isaPickup, isaDropoff, {
     theater: ['Your fare is NT$280.'],
     outcome: 'solo',
     kicked: true,
@@ -184,7 +184,7 @@ const settled: MatchRecord = recordOf('settled', [
 const threeShare: MatchRecord = recordOf('settled', [
   withPlaces('Yu', yuPickup, yuDropoff, { outcome: 'share' }),
   withPlaces('Lin', linPickup, linDropoff, { outcome: 'share' }),
-  withPlaces('Chiang', chiangPickup, chiangDropoff, { outcome: 'share' }),
+  withPlaces('Isa', isaPickup, isaDropoff, { outcome: 'share' }),
 ])
 
 function stopKinds(view: ReturnType<typeof bookingMapView>) {
@@ -222,10 +222,10 @@ describe('bookingMapView fallback', () => {
   })
 
   it('自己獨乘時只有自己兩點，不含同伴站', () => {
-    const view = bookingMapView(settled, 'Chiang', chiangPickup, chiangDropoff)
+    const view = bookingMapView(settled, 'Isa', isaPickup, isaDropoff)
     expect(stopKinds(view)).toEqual(['pickup', 'dropoff'])
-    expect(view.stops[0]?.placeId).toBe(chiangPickup.id)
-    expect(view.stops.at(-1)?.placeId).toBe(chiangDropoff.id)
+    expect(view.stops[0]?.placeId).toBe(isaPickup.id)
+    expect(view.stops.at(-1)?.placeId).toBe(isaDropoff.id)
     expect(peerStops(view)).toEqual([])
     expect(view.vias).toEqual([])
     expect(view.walkPolylines).toEqual([])
@@ -261,22 +261,22 @@ describe('bookingMapView shared path', () => {
   it('三人同畫面共用同一條車路端點，步行仍是自己門到扣點', () => {
     const yu = bookingMapView(threeShare, 'Yu', yuPickup, yuDropoff)
     const lin = bookingMapView(threeShare, 'Lin', linPickup, linDropoff)
-    const chiang = bookingMapView(threeShare, 'Chiang', chiangPickup, chiangDropoff)
+    const isa = bookingMapView(threeShare, 'Isa', isaPickup, isaDropoff)
     expect(yu.origin.id).toBe('share-meet-pickup')
     expect(yu.dest.id).toBe('share-meet-dropoff')
     expect(lin.origin).toEqual(yu.origin)
     expect(lin.dest).toEqual(yu.dest)
-    expect(chiang.origin).toEqual(yu.origin)
-    expect(chiang.dest).toEqual(yu.dest)
+    expect(isa.origin).toEqual(yu.origin)
+    expect(isa.dest).toEqual(yu.dest)
     expect(yu.vias).toEqual([])
     expect(lin.vias).toEqual([])
-    expect(chiang.vias).toEqual([])
+    expect(isa.vias).toEqual([])
     expect(pathIds(yu)).toEqual(['share-meet-pickup', 'share-meet-dropoff'])
     expect(pathIds(lin)).toEqual(pathIds(yu))
-    expect(chiang.boardOrder).toBe(1)
+    expect(isa.boardOrder).toBe(1)
     expect(yu.boardOrder).toBe(2)
     expect(lin.boardOrder).toBe(3)
-    expect([yu.boardOrder, lin.boardOrder, chiang.boardOrder]).not.toEqual([1, 1, 1])
+    expect([yu.boardOrder, lin.boardOrder, isa.boardOrder]).not.toEqual([1, 1, 1])
   })
 
   it('Yu 畫面只標自己車上會遇到的同伴站，上車前與下車後的同伴不上圖', () => {
@@ -296,30 +296,30 @@ describe('bookingMapView shared path', () => {
     expect(placeIds).not.toContain('alight-B')
     expect(placeIds).not.toContain(linPickup.id)
     expect(placeIds).not.toContain(linDropoff.id)
-    expect(placeIds).not.toContain(chiangPickup.id)
-    expect(placeIds).not.toContain(chiangDropoff.id)
+    expect(placeIds).not.toContain(isaPickup.id)
+    expect(placeIds).not.toContain(isaDropoff.id)
     expect(pathIds(yu)).toEqual(['share-meet-pickup', 'share-meet-dropoff'])
     expect(yu.clipFrom).toEqual({ lat: placeById('board-A').lat, lng: placeById('board-A').lng })
     expect(yu.clipTo).toEqual({ lat: placeById('alight-A').lat, lng: placeById('alight-A').lng })
   })
 
-  it('Lin 與 Chiang 車路與 Yu 相同，門與扣點仍是自己的', () => {
+  it('Lin 與 Isa 車路與 Yu 相同，門與扣點仍是自己的', () => {
     const yu = bookingMapView(threeShare, 'Yu', yuPickup, yuDropoff)
     const lin = bookingMapView(threeShare, 'Lin', linPickup, linDropoff)
-    const chiang = bookingMapView(threeShare, 'Chiang', chiangPickup, chiangDropoff)
+    const isa = bookingMapView(threeShare, 'Isa', isaPickup, isaDropoff)
     expect(pathIds(lin)).toEqual(pathIds(yu))
-    expect(pathIds(chiang)).toEqual(pathIds(yu))
+    expect(pathIds(isa)).toEqual(pathIds(yu))
     expect(lin.stops[0]?.placeId).toBe(linPickup.id)
     expect(lin.stops.at(-1)?.placeId).toBe(linDropoff.id)
     expect(lin.stops.find((stop) => stop.kind === 'pickup')?.placeId).toBe('board-B')
-    expect(chiang.stops[0]?.placeId).toBe(chiangPickup.id)
-    expect(chiang.stops.at(-1)?.placeId).toBe(chiangDropoff.id)
-    expect(chiang.stops.find((stop) => stop.kind === 'pickup')?.placeId).toBe('board-C')
+    expect(isa.stops[0]?.placeId).toBe(isaPickup.id)
+    expect(isa.stops.at(-1)?.placeId).toBe(isaDropoff.id)
+    expect(isa.stops.find((stop) => stop.kind === 'pickup')?.placeId).toBe('board-C')
     expect(peerStops(lin)).toEqual([
       expect.objectContaining({ kind: 'peerDropoff', riderId: 'C', order: 1, placeId: 'alight-C' }),
       expect.objectContaining({ kind: 'peerDropoff', riderId: 'A', order: 2, placeId: 'alight-A' }),
     ])
-    expect(peerStops(chiang)).toEqual([
+    expect(peerStops(isa)).toEqual([
       expect.objectContaining({ kind: 'peerPickup', riderId: 'A', order: 1, placeId: 'board-A' }),
       expect.objectContaining({ kind: 'peerPickup', riderId: 'B', order: 2, placeId: 'board-B' }),
     ])
@@ -339,12 +339,12 @@ describe('bookingMapView shared path', () => {
   it('kicked 與 solo 同伴不上圖', () => {
     const yu = bookingMapView(settled, 'Yu', yuPickup, yuDropoff)
     const placeIds = yu.stops.map((stop) => stop.placeId)
-    expect(placeIds).not.toContain(chiangPickup.id)
-    expect(placeIds).not.toContain(chiangDropoff.id)
+    expect(placeIds).not.toContain(isaPickup.id)
+    expect(placeIds).not.toContain(isaDropoff.id)
     expect(placeIds).not.toContain('board-C')
     expect(placeIds).not.toContain('alight-C')
-    expect(pathIds(yu)).not.toContain(chiangPickup.id)
-    expect(pathIds(yu)).not.toContain(chiangDropoff.id)
+    expect(pathIds(yu)).not.toContain(isaPickup.id)
+    expect(pathIds(yu)).not.toContain(isaDropoff.id)
     expect(yu.origin.id).toBe('share-meet-pickup')
     expect(yu.dest.id).toBe('share-meet-dropoff')
     expect(yu.stops[0]?.kind).toBe('walkStart')
@@ -375,30 +375,30 @@ describe('bookingMapView shared path', () => {
   })
 
   it('四人門距拉開時，同伴數字是本畫面第幾個上車或下車，不是乘客編號', () => {
-    const yangP: Place = { id: 'yang-p', name: 'Yang door', address: '', lat: 24.8024, lng: 120.9712 }
-    const chiangP: Place = { id: 'chiang-p', name: 'Chiang door', address: '', lat: 24.8019, lng: 120.9736 }
+    const maggieP: Place = { id: 'maggie-p', name: 'Maggie door', address: '', lat: 24.8024, lng: 120.9712 }
+    const isaP: Place = { id: 'isa-p', name: 'Isa door', address: '', lat: 24.8019, lng: 120.9736 }
     const yuP: Place = { id: 'yu-p', name: 'Yu door', address: '', lat: 24.8018, lng: 120.9759 }
     const linP: Place = { id: 'lin-p', name: 'Lin door', address: '', lat: 24.8020, lng: 120.9785 }
-    const yangD: Place = { id: 'yang-d', name: 'Yang dest', address: '', lat: 24.795, lng: 120.9972 }
-    const chiangD: Place = { id: 'chiang-d', name: 'Chiang dest', address: '', lat: 24.7953, lng: 120.9952 }
+    const maggieD: Place = { id: 'maggie-d', name: 'Maggie dest', address: '', lat: 24.795, lng: 120.9972 }
+    const isaD: Place = { id: 'isa-d', name: 'Isa dest', address: '', lat: 24.7953, lng: 120.9952 }
     const yuD: Place = { id: 'yu-d', name: 'Yu dest', address: '', lat: 24.7956, lng: 120.9932 }
     const linD: Place = { id: 'lin-d', name: 'Lin dest', address: '', lat: 24.7964, lng: 120.9912 }
     const fourShare = recordOf(
       'settled',
       [
-        withWalkPlaces('Yang', yangP, yangD, 10, { outcome: 'share' }),
-        withWalkPlaces('Chiang', chiangP, chiangD, 6, { outcome: 'share' }),
+        withWalkPlaces('Maggie', maggieP, maggieD, 10, { outcome: 'share' }),
+        withWalkPlaces('Isa', isaP, isaD, 6, { outcome: 'share' }),
         withWalkPlaces('Yu', yuP, yuD, 8, { outcome: 'share' }),
         withWalkPlaces('Lin', linP, linD, 10, { outcome: 'share' }),
       ],
       'v2',
     )
-    const yang = bookingMapView(fourShare, 'Yang', yangP, yangD)
-    const chiang = bookingMapView(fourShare, 'Chiang', chiangP, chiangD)
+    const maggie = bookingMapView(fourShare, 'Maggie', maggieP, maggieD)
+    const isa = bookingMapView(fourShare, 'Isa', isaP, isaD)
     const yu = bookingMapView(fourShare, 'Yu', yuP, yuD)
     const lin = bookingMapView(fourShare, 'Lin', linP, linD)
-    expect([yang.boardOrder, chiang.boardOrder, yu.boardOrder, lin.boardOrder]).toEqual([1, 2, 3, 4])
-    expect(peerStops(yang).map((stop) => `${stop.kind}:${stop.order}`)).toEqual([
+    expect([maggie.boardOrder, isa.boardOrder, yu.boardOrder, lin.boardOrder]).toEqual([1, 2, 3, 4])
+    expect(peerStops(maggie).map((stop) => `${stop.kind}:${stop.order}`)).toEqual([
       'peerPickup:1',
       'peerPickup:2',
       'peerPickup:3',
@@ -406,16 +406,16 @@ describe('bookingMapView shared path', () => {
       'peerDropoff:2',
       'peerDropoff:3',
     ])
-    expect(peerStops(yang).filter((stop) => stop.kind === 'peerDropoff')).toEqual([
+    expect(peerStops(maggie).filter((stop) => stop.kind === 'peerDropoff')).toEqual([
       expect.objectContaining({ riderId: 'B', order: 1, placeId: 'alight-B' }),
       expect.objectContaining({ riderId: 'A', order: 2, placeId: 'alight-A' }),
       expect.objectContaining({ riderId: 'C', order: 3, placeId: 'alight-C' }),
     ])
-    expect(yang.stops.find((stop) => stop.kind === 'pickup')?.order).toBeUndefined()
-    expect(yang.stops.find((stop) => stop.kind === 'dropoff')?.order).toBeUndefined()
-    expect(chiang.stops.find((stop) => stop.kind === 'pickup')?.order).toBeUndefined()
-    expect(chiang.stops.find((stop) => stop.kind === 'dropoff')?.order).toBeUndefined()
-    expect(peerStops(chiang).map((stop) => `${stop.kind}:${stop.order}`)).toEqual([
+    expect(maggie.stops.find((stop) => stop.kind === 'pickup')?.order).toBeUndefined()
+    expect(maggie.stops.find((stop) => stop.kind === 'dropoff')?.order).toBeUndefined()
+    expect(isa.stops.find((stop) => stop.kind === 'pickup')?.order).toBeUndefined()
+    expect(isa.stops.find((stop) => stop.kind === 'dropoff')?.order).toBeUndefined()
+    expect(peerStops(isa).map((stop) => `${stop.kind}:${stop.order}`)).toEqual([
       'peerPickup:1',
       'peerPickup:2',
       'peerDropoff:1',
@@ -426,7 +426,7 @@ describe('bookingMapView shared path', () => {
       expect.objectContaining({ kind: 'peerDropoff', riderId: 'B', order: 1, placeId: 'alight-B' }),
     ])
     expect(peerStops(lin)).toEqual([])
-    expect(peerStops(yang).some((stop) => stop.placeId === linP.id)).toBe(false)
+    expect(peerStops(maggie).some((stop) => stop.placeId === linP.id)).toBe(false)
   })
 
   it('步行與扣點只讀 match.sharePlan，不重算走廊', () => {
@@ -434,7 +434,7 @@ describe('bookingMapView shared path', () => {
       shareInput('A', yuPickup, yuDropoff, 8),
       shareInput('B', linPickup, linDropoff, 8),
     ]
-    const threeInputs = [...twoInputs, shareInput('C', chiangPickup, chiangDropoff, 8)]
+    const threeInputs = [...twoInputs, shareInput('C', isaPickup, isaDropoff, 8)]
     const twoPlan = planShareRoute(twoInputs)
     const threePlan = planShareRoute(threeInputs)
     expect(twoPlan).not.toBeNull()

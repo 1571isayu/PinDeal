@@ -17,9 +17,9 @@ describe('buildTheater', () => {
     expect(lines.every((line) => /[A-Za-z]/.test(line))).toBe(true)
   })
 
-  it('Yu 的對白不含 Chiang／Lin／Yang', () => {
+  it('Yu 的對白不含 Isa／Lin／Maggie', () => {
     const blob = lines.join(' ')
-    expect(blob).not.toMatch(/Chiang|Lin|Yang/)
+    expect(blob).not.toMatch(/Isa|Lin|Maggie/)
   })
 
   it('只有最後一行可有自己的 NT$', () => {

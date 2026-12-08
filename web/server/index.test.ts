@@ -83,9 +83,9 @@ describe('createAppServer 評審頁與 API', () => {
   it('API 與靜態檔在同一個 server', async () => {
     const res = await fetch(`${base}/api/login`, {
       method: 'POST',
-      body: JSON.stringify({ username: 'Chiang', password: '' }),
+      body: JSON.stringify({ username: 'Isa', password: '' }),
     })
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ username: 'Chiang' })
+    expect(await res.json()).toMatchObject({ username: 'Isa' })
   })
 })

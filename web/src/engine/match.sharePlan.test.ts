@@ -55,7 +55,7 @@ describe('runMatch sharePlan', () => {
     }
   })
 
-  it('走廊無計畫時 runMatch 回 solo，且不寫 sharePlan', () => {
+  it('另一個城市的人：到門口接也繞太遠（撞牆），runMatch 回 solo，且不寫 sharePlan', () => {
     const far = seedFrom('B')
     far.routePage = snapshotRoutePage({
       pickup: { id: 'far-p', name: 'Far pickup', address: '', lat: 25.0478, lng: 121.517 },
@@ -70,7 +70,6 @@ describe('runMatch sharePlan', () => {
       notes: far.demand.rawText,
     })
     const record = runMatch([seedFrom('A'), far])
-    expect(planShareRoute(inputsOf([seedFrom('A'), far]))).toBeNull()
     expect(record.status).toBe('solo')
     expect(record.adopted).toBe('solo')
     expect(record.sharePlan).toBeNull()

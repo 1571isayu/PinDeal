@@ -128,7 +128,7 @@ const settled: MatchRecord = {
       outcome: 'share',
       finalFare: 260,
     }),
-    rider('Chiang', {
+    rider('Isa', {
       theater: ['Your fare is NT$280.'],
       outcome: 'solo',
       kicked: true,
@@ -165,7 +165,7 @@ describe('own theater', () => {
 
   it('對白不含別人的 username 與 NT$', () => {
     const blob = ownTheater(settled, 'Yu').join(' ')
-    expect(blob).not.toMatch(/Lin|Chiang|Yang/)
+    expect(blob).not.toMatch(/Lin|Isa|Maggie/)
     expect(blob).toContain('NT$144')
     expect(blob).not.toContain('NT$260')
     expect(blob).not.toContain('NT$280')
@@ -186,7 +186,7 @@ describe('pay view', () => {
   })
 
   it('自己獨乘時文案 Solo taxi', () => {
-    const view = payView(settled, 'Chiang')
+    const view = payView(settled, 'Isa')
     expect(view?.title).toBe('Solo taxi')
     expect(view?.plan).toBe('Solo taxi')
     expect(view?.fare).toBe(280)
@@ -200,7 +200,7 @@ describe('pay view', () => {
     expect(text).toContain('NT$144')
     expect(text).not.toContain('NT$260')
     expect(text).not.toContain('NT$280')
-    expect(text).not.toMatch(/Lin|Chiang|Yang/)
+    expect(text).not.toMatch(/Lin|Isa|Maggie/)
   })
 
   it('collecting 不給 Pay 視圖', () => {

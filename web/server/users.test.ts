@@ -38,7 +38,7 @@ afterEach(() => {
 describe('seedUsers', () => {
   it('建立 4 個 demo 帳號，名稱用正規大小寫', () => {
     const rows = db.prepare('SELECT username FROM users ORDER BY username').all() as { username: string }[]
-    expect(rows.map((row) => row.username)).toEqual(['Chiang', 'Lin', 'Yang', 'Yu'])
+    expect(rows.map((row) => row.username)).toEqual(['Isa', 'Lin', 'Maggie', 'Yu'])
   })
 
   it('不寫到真正的 storage 資料庫', () => {
@@ -53,7 +53,7 @@ describe('seedUsers', () => {
 
 describe('findUserByUsername', () => {
   it('大小寫不分，回傳正規名稱與 demo 標記', () => {
-    expect(findUserByUsername(db, 'yang')).toEqual({ id: expect.any(Number), username: 'Yang', isDemo: true })
+    expect(findUserByUsername(db, 'maggie')).toEqual({ id: expect.any(Number), username: 'Maggie', isDemo: true })
   })
 
   it('不存在的帳號回 null', () => {

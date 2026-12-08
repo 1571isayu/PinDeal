@@ -122,9 +122,9 @@ describe('createApi 註冊與登出', () => {
   })
 
   it('/api/me 用 token 查帳號；登出後 token 失效', async () => {
-    const token = await tokenFor('Chiang')
+    const token = await tokenFor('Isa')
     const me = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
-    expect(await me.json()).toEqual({ username: 'Chiang', isDemo: true, lastSetup: null })
+    expect(await me.json()).toEqual({ username: 'Isa', isDemo: true, lastSetup: null })
     await postAuth('/api/logout', {}, token)
     const after = await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
     expect(after.status).toBe(401)
@@ -179,7 +179,7 @@ describe('createApi 配對流程', () => {
     }
     expect(record?.status).toBe('settled')
     // 團內代號依加入順序：第一個加入的 mia_01 是 A。
-    // 回給 Yang 的資料看不到 mia_01 的帳號名稱。
+    // 回給 Maggie 的資料看不到 mia_01 的帳號名稱。
     expect(record?.riders.some((rider) => rider.username === 'mia_01')).toBe(false)
     const mine = await fetch(`${base}/api/match`, { headers: { Authorization: `Bearer ${miaToken}` } })
     const own = (await mine.json()) as MatchRecord
@@ -283,9 +283,9 @@ describe('createApi 多團與隱私', () => {
     await joinAs('A')
     await joinAs('B')
     await joinAs('C')
-    const yang = await joinAs('D')
-    const record = yang.record
-    const me = record.riders.find((rider) => rider.username === 'Yang')!
+    const maggie = await joinAs('D')
+    const record = maggie.record
+    const me = record.riders.find((rider) => rider.username === 'Maggie')!
     const others = record.riders.filter((rider) => rider !== me)
     expect(me.finalFare).toBeGreaterThan(0)
     expect(me.theater.length).toBeGreaterThan(0)
@@ -301,7 +301,7 @@ describe('createApi 多團與隱私', () => {
     }
     // 別人的門口不在資料裡。
     const full = (await (await fetch(`${base}/api/match/judge`)).json()) as MatchRecord
-    for (const peer of full.riders.filter((rider) => rider.username !== 'Yang')) {
+    for (const peer of full.riders.filter((rider) => rider.username !== 'Maggie')) {
       const sent = others.find((rider) => rider.riderId === peer.riderId)!
       expect(sent.routePage.pickup.lat === peer.routePage.pickup.lat && sent.routePage.pickup.lng === peer.routePage.pickup.lng).toBe(false)
     }
@@ -313,7 +313,7 @@ describe('createApi 多團與隱私', () => {
     await joinAs('C')
     await joinAs('D')
     const full = (await (await fetch(`${base}/api/match/judge`)).json()) as MatchRecord
-    expect(full.riders.map((rider) => rider.username).sort()).toEqual(['Chiang', 'Lin', 'Yang', 'Yu'])
+    expect(full.riders.map((rider) => rider.username).sort()).toEqual(['Isa', 'Lin', 'Maggie', 'Yu'])
     expect(full.riders.every((rider) => rider.finalFare > 0)).toBe(true)
   })
 })

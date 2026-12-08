@@ -89,7 +89,7 @@ async function postAuth(url: string, username: string, password: string): Promis
   }
 }
 
-// demo 帳號（Yu、Chiang、Lin、Yang）密碼留空。
+// demo 帳號（Yu、Isa、Lin、Maggie）密碼留空。
 export function login(username: string, password: string): Promise<AuthResult> {
   return postAuth('/api/login', username, password)
 }

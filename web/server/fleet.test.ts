@@ -23,3 +23,12 @@ describe('dispatchTaxi 模擬車隊', () => {
     expect(taxi.model).toMatch(/Volkswagen/)
   })
 })
+
+describe('dispatchTaxi 大車', () => {
+  it('大車派 6 人座多元計程車（黑色，不是小黃）', () => {
+    const taxi = dispatchTaxi('car-1', 'large')
+    expect(taxi.vehicle).toBe('large')
+    expect(taxi.color).toBe('Black')
+    expect(['Toyota Sienta', 'Volkswagen Touran', 'Toyota Alphard']).toContain(taxi.model)
+  })
+})

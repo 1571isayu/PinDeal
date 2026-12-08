@@ -83,12 +83,12 @@ describe('session 帳號類型', () => {
     vi.unstubAllGlobals()
   })
 
-  it('demo 帳號對到人設 Yu A、Lin B、Chiang C、Yang D，大小寫不分', () => {
+  it('demo 帳號對到人設 Yu A、Lin B、Isa C、Maggie D，大小寫不分', () => {
     const cases = [
       ['yu', 'A'],
       ['LIN', 'B'],
-      ['Chiang', 'C'],
-      ['yang', 'D'],
+      ['Isa', 'C'],
+      ['maggie', 'D'],
     ] as const
     for (const [name, preset] of cases) {
       writeSession(name, 'tok')

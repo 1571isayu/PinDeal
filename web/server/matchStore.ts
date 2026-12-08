@@ -5,6 +5,7 @@ import {
   normalizeUsername,
   removeRider,
   runMatch,
+  shareFits,
   letterAt,
   type MatchRecord,
   type MatchSeed,
@@ -223,9 +224,10 @@ export async function joinMatch(
   return writeMatch(store, { ...collectingRecord(joins, nowIso, best.openedAt), id: best.id }, nowOf(options))
 }
 
-// 合得來：步行圈都有交集，而且一台車放得下全團（輪椅位、座位、行李）。
+// 合得來：一台車放得下全團（輪椅位、座位、行李），路線排得出來（上車點步行圈有交集就集合，
+// 沒有就到門口接），而且 v1 沒有人撞牆（走路、車上多坐的時間都在上限內）。
 function groupFits(joins: MatchJoinBody[]): boolean {
-  return vehicleFor(joins.map(needOf)) != null && planShareRoute(joins.map(toShareInput)) != null
+  return vehicleFor(joins.map(needOf)) != null && shareFits(joins)
 }
 
 // 能加入的團（一台車要放得下）裡，先選「最在意」相同的人多的團，再選此人走路最少的；一樣少時選先開的團（groups 已依開團順序排好）。
@@ -241,7 +243,7 @@ export function pickGroup(groups: MatchRecord[], incoming: MatchJoinBody): Match
   for (const group of groups) {
     if (group.joins.length === 0 || group.joins.length >= 4) continue
     const joins = [...group.joins, incoming]
-    if (!vehicleFor(joins.map(needOf))) continue
+    if (!groupFits(joins)) continue
     const plan = planShareRoute(joins.map(toShareInput))
     const walkMin = plan?.byRider[letterAt(joins.length - 1)]?.walkMin
     if (walkMin == null) continue

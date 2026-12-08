@@ -40,7 +40,7 @@ describe('乘車時間照共乘路線算', () => {
     expect(yu.outcome).toBe('solo')
     expect(yu.finalFare).toBe(yu.v1.soloFare)
     const sharing = record.riders.filter((rider) => rider.outcome === 'share')
-    expect(sharing.map((rider) => rider.username).sort()).toEqual(['Chiang', 'Lin'])
+    expect(sharing.map((rider) => rider.username).sort()).toEqual(['Isa', 'Lin'])
     expect(sharing.reduce((acc, rider) => acc + rider.finalFare, 0)).toBe(record.trip?.meter)
   })
 

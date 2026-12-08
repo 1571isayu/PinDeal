@@ -33,7 +33,7 @@ export function openTestStore(): MatchStore {
   return store
 }
 
-// Yu、Lin、Yang 三人共乘（一般團，照實際時間）。
+// Yu、Lin、Maggie 三人共乘（一般團，照實際時間）。
 export function settledShare(
   store: MatchStore,
   ids: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'D'],

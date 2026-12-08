@@ -24,8 +24,8 @@ describe('youAreNthRiderCopy', () => {
     expect(youAreNthRiderCopy('Yu', 2)).toBe('Yu, you are the 2nd rider.')
   })
 
-  it('Chiang 第 1 位', () => {
-    expect(youAreNthRiderCopy('Chiang', 1)).toBe('Chiang, you are the 1st rider.')
+  it('Isa 第 1 位', () => {
+    expect(youAreNthRiderCopy('Isa', 1)).toBe('Isa, you are the 1st rider.')
   })
 })
 

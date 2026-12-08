@@ -1,3 +1,5 @@
+import type { VehicleId } from './vehicle.ts'
+
 // 叫車、一口價、取消費的規則。伺服器（server/rideStore.ts）照這裡的規則執行，前端讀 RideView 顯示。
 //
 // 流程：
@@ -42,6 +44,8 @@ export type Taxi = {
   driverLicense: string
   rating: number
   accessible: boolean
+  // 車種。舊資料沒有這個欄位時當一般計程車。
+  vehicle?: VehicleId
 }
 
 export type RideView = {

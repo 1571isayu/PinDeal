@@ -19,7 +19,7 @@ function dispatchAll() {
   settledShare(store)
   confirmRide(store, 'Yu', T0 + 1000)
   confirmRide(store, 'Lin', T0 + 2000)
-  confirmRide(store, 'Yang', T0 + 3000)
+  confirmRide(store, 'Maggie', T0 + 3000)
 }
 const DISPATCHED = T0 + 3000
 

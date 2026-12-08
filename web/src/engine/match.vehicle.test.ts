@@ -31,12 +31,21 @@ describe('runMatch 車子條件', () => {
     expect(record.riders.every((rider) => !rider.kicked)).toBe(true)
   })
 
-  it('行李放不下時，後加入的人改自己搭', () => {
-    const record = runMatch([seedFrom('A', { luggageCount: 1 }), seedFrom('B', { luggageCount: 1 }), seedFrom('C')])
-    const chiang = record.riders.find((rider) => rider.username === 'Chiang')!
-    expect(chiang.kicked).toBe(true)
-    expect(chiang.outcome).toBe('solo')
-    expect(chiang.finalFare).toBe(chiang.v1.soloFare)
+  it('行李 3–4 件改叫大車，車資是一般計程車的 1.2 倍', () => {
+    const plain = runMatch([seedFrom('A'), seedFrom('B'), seedFrom('C')])
+    const large = runMatch([seedFrom('A', { luggageCount: 1 }), seedFrom('B', { luggageCount: 1 }), seedFrom('C')])
+    expect(plain.trip?.vehicle).toBe('standard')
+    expect(large.trip?.vehicle).toBe('large')
+    expect(large.trip?.meter).toBe(Math.round((plain.trip!.meter * 1.2) / 5) * 5)
+    expect(large.riders.every((rider) => rider.outcome === 'share')).toBe(true)
+  })
+
+  it('大車也放不下（超過 4 件）時，後加入的人改自己搭', () => {
+    const record = runMatch([seedFrom('A', { luggageCount: 2 }), seedFrom('B', { luggageCount: 1 }), seedFrom('C')])
+    const isa = record.riders.find((rider) => rider.username === 'Isa')!
+    expect(isa.kicked).toBe(true)
+    expect(isa.outcome).toBe('solo')
+    expect(isa.finalFare).toBe(isa.v1.soloFare)
     expect(record.riders.filter((rider) => rider.outcome === 'share')).toHaveLength(2)
   })
 
@@ -51,7 +60,7 @@ describe('runMatch 車子條件', () => {
   it('無障礙計程車只放 1 件行李：帶 2 件的人改自己搭', () => {
     const record = runMatch([seedFrom('A', { accessibility: true }), seedFrom('B'), seedFrom('C')])
     expect(record.trip?.vehicle).toBe('accessible')
-    expect(record.riders.find((rider) => rider.username === 'Chiang')?.kicked).toBe(true)
+    expect(record.riders.find((rider) => rider.username === 'Isa')?.kicked).toBe(true)
   })
 
   it('兩位要輪椅位：後加入的人改自己搭', () => {

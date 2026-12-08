@@ -7,8 +7,8 @@ const yuP = PLACES.hsinchuStation
 const yuD = PLACES.nthuGym
 const linP = PLACES.hsinchuBeida
 const linD = PLACES.nthuLibrary
-const chiangP = PLACES.hsinchuDongmen
-const chiangD = PLACES.nthuMainGate
+const isaP = PLACES.hsinchuDongmen
+const isaD = PLACES.nthuMainGate
 
 function inputOf(
   riderId: ShareRiderInput['riderId'],
@@ -27,35 +27,48 @@ function inputOf(
   }
 }
 
+function pickLatLng(place: { lat: number; lng: number }) {
+  return { lat: place.lat, lng: place.lng }
+}
+
 describe('planShareRoute', () => {
-  it('少於 2 人或圈無交集則回 null', () => {
+  it('少於 2 人回 null', () => {
     expect(planShareRoute([inputOf('A', yuP, yuD, 8)])).toBeNull()
-    const far = {
-      ...inputOf('B', linP, linD, 1),
-      originCircle: { lat: 25.0, lng: 121.5, radiusKm: 0.08 },
-    }
-    expect(planShareRoute([inputOf('A', yuP, yuD, 8), far])).toBeNull()
+  })
+
+  it('上車點步行圈沒有交集：車子到每個人門口接，上車這一端不用走路', () => {
+    const near = inputOf('A', yuP, yuD, 0)
+    const far = inputOf('B', isaP, yuD, 0)
+    const plan = planShareRoute([near, far])
+    expect(plan).not.toBeNull()
+    expect(plan!.byRider.A!.board).toMatchObject(pickLatLng(yuP))
+    expect(plan!.byRider.B!.board).toMatchObject(pickLatLng(isaP))
+    expect(plan!.byRider.A!.walkMin).toBe(walkMinBetween(yuD, plan!.byRider.A!.alight))
+  })
+
+  it('方向相反（一個人的下車點在另一個人的上車點那頭）回 null', () => {
+    expect(planShareRoute([inputOf('A', yuP, yuD, 2), inputOf('B', yuD, yuP, 2)])).toBeNull()
   })
 
   it('同一走廊端點，每人在自己 Max walk 內扣到軸上；步行是上車前加下車後的合計', () => {
     const plan = planShareRoute([
       inputOf('A', yuP, yuD, 8),
       inputOf('B', linP, linD, 10),
-      inputOf('C', chiangP, chiangD, 6),
+      inputOf('C', isaP, isaD, 6),
     ])
     expect(plan).not.toBeNull()
     if (!plan) return
     const yu = plan.byRider.A
     const lin = plan.byRider.B
-    const chiang = plan.byRider.C
+    const isa = plan.byRider.C
     expect(yu).toBeDefined()
     expect(lin).toBeDefined()
-    expect(chiang).toBeDefined()
-    if (!yu || !lin || !chiang) return
+    expect(isa).toBeDefined()
+    if (!yu || !lin || !isa) return
     expect(yu.walkMin).toBe(walkMinBetween(yuP, yu.board) + walkMinBetween(yuD, yu.alight))
     expect(lin.walkMin).toBe(walkMinBetween(linP, lin.board) + walkMinBetween(linD, lin.alight))
     expect(yu.walkMin).toBeLessThanOrEqual(8)
     expect(lin.walkMin).toBeLessThanOrEqual(10)
-    expect(chiang.walkMin).toBeLessThanOrEqual(6)
+    expect(isa.walkMin).toBeLessThanOrEqual(6)
   })
 })

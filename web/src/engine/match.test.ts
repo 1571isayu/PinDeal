@@ -60,8 +60,8 @@ describe('normalizeUsername', () => {
     expect(normalizeUsername('yu')).toBe('Yu')
   })
 
-  it('YANG 正規成 Yang', () => {
-    expect(normalizeUsername('YANG')).toBe('Yang')
+  it('MAGGIE 正規成 Maggie', () => {
+    expect(normalizeUsername('MAGGIE')).toBe('Maggie')
   })
 
   it('未知字原樣返回', () => {
@@ -70,8 +70,8 @@ describe('normalizeUsername', () => {
 })
 
 describe('USERNAME_TO_RIDER', () => {
-  it('Chiang 對到 C', () => {
-    expect(USERNAME_TO_RIDER.Chiang).toBe('C')
+  it('Isa 對到 C', () => {
+    expect(USERNAME_TO_RIDER.Isa).toBe('C')
   })
 })
 

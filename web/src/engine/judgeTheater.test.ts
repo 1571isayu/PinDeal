@@ -104,7 +104,7 @@ describe('judgeThread collecting', () => {
     const blob = flatten(blocks)
     expect(blob).toMatch(/waiting/i)
     expect(blob).toMatch(/Agent A/)
-    expect(blob).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(blob).not.toMatch(/Yu|Isa|Lin|Maggie/)
     expect(blocks.some((block) => block.kind === 'pitch' || block.kind === 'score')).toBe(false)
   })
 
@@ -112,14 +112,14 @@ describe('judgeThread collecting', () => {
     const blob = flatten(judgeThread(collectingOf('C')))
     expect(blob).toMatch(/Agent A/)
     expect(blob).not.toMatch(/Agent C/)
-    expect(blob).not.toMatch(/Chiang/)
+    expect(blob).not.toMatch(/Isa/)
   })
 
   it('空團仍顯示等待', () => {
     const blob = flatten(judgeThread(collectingOf()))
     expect(blob).toMatch(/waiting/i)
     expect(blob).not.toMatch(/Agent [ABCD]/)
-    expect(blob).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(blob).not.toMatch(/Yu|Isa|Lin|Maggie/)
   })
 
   it('sys 行在房名單後加剩餘秒', () => {
@@ -148,7 +148,7 @@ describe('judgeThread settled', () => {
 
   it('settled 氣泡不含 username', () => {
     const record = runMatch([seedFrom('A'), seedFrom('B')])
-    expect(flatten(judgeThread(record))).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(flatten(judgeThread(record))).not.toMatch(/Yu|Isa|Lin|Maggie/)
   })
 
   it('v1 寫獨乘跳表與整趟共乘的跳表', () => {
@@ -216,7 +216,7 @@ describe('judgeThread settled', () => {
     expect(record.adopted).toBe('v2')
     expect(record.riders.filter((rider) => rider.kicked)).toEqual([])
     const blob = flatten(judgeThread(record))
-    expect(blob).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(blob).not.toMatch(/Yu|Isa|Lin|Maggie/)
     expect(blob).toContain('Pitch held (would break a wall): Agent B.')
     const close = judgeThread(record).filter((block) => block.kind === 'mind').at(-1)
     const closeText = close && close.kind === 'mind' ? close.lines.join(' ') : ''
@@ -249,7 +249,7 @@ describe('judgeThread solo', () => {
     const blob = flatten(blocks)
     expect(blob).toMatch(/fail/i)
     expect(blob).toMatch(/solo/i)
-    expect(blob).not.toMatch(/Yu|Chiang|Lin|Yang/)
+    expect(blob).not.toMatch(/Yu|Isa|Lin|Maggie/)
     expect(blocks.some((block) => block.kind === 'pitch')).toBe(false)
     for (const rider of record.riders) {
       expect(blob).toContain(`NT$${rider.finalFare}`)

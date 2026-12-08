@@ -3,7 +3,7 @@ import { buildTheater } from './theater'
 import type { Place } from '../types'
 import { riderCircles, type Circle } from './corridor'
 import type { MatchRecord, MatchRider, Username } from './match'
-import type { VehicleId } from './vehicle'
+import { vehicleName, type VehicleId } from './vehicle'
 
 export const THEATER_LINE_MS = 700
 
@@ -76,11 +76,10 @@ export function ownFare(record: MatchRecord, username: Username): number | null 
   return me ? me.finalFare : null
 }
 
-// 車種寫在方案裡：要輪椅位的團（或自己搭的人）叫無障礙計程車。
+// 車種寫在方案裡：要輪椅位的團（或自己搭的人）叫無障礙計程車；行李多的團叫大車。
 export function planCopy(outcome: MatchRider['outcome'], vehicle: VehicleId = 'standard', lang: Lang = 'en'): string {
-  const accessible = vehicle === 'accessible'
-  const taxi = accessible ? 'wheelchair accessible taxi' : 'taxi'
-  const taxiZh = accessible ? '無障礙計程車' : '計程車'
+  const taxi = vehicleName(vehicle, 'en')
+  const taxiZh = vehicleName(vehicle, 'zh')
   switch (outcome) {
     case 'share':
       return pick(lang, `Shared ${taxi} plan. Meter split after pickup.`, `共乘${taxiZh}方案，上車後一起跳表分帳。`)

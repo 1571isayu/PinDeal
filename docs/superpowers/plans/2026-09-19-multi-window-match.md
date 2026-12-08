@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Task 11（程式審查）與 Task 12（註解）必須做完才算收工。
 
-**Goal:** 2–4 個已登入視窗（`Yu` / `Chiang` / `Lin` / `Yang`）共乘。每人上車、下車各有一個可步行圈，半徑來自該人的 Max walk。Your route 整頁寫進團檔。依定案協議仲裁。人只看自己的英文 Agent 對白與自己的走／坐／車資。
+**Goal:** 2–4 個已登入視窗（`Yu` / `Isa` / `Lin` / `Maggie`）共乘。每人上車、下車各有一個可步行圈，半徑來自該人的 Max walk。Your route 整頁寫進團檔。依定案協議仲裁。人只看自己的英文 Agent 對白與自己的走／坐／車資。
 
 **Architecture:** SQLite 只存 `users(id, username)`。行程與仲裁只寫 repo 根目錄 `storage/matches/current.json`。Vite middleware 提供 login／join／match／reset。`runMatch` 是唯一成交邏輯。OpenRouter `openrouter/auto` 只准改 `theater[]`。
 
@@ -14,8 +14,8 @@
 - Comments and non-code prose: Traditional Chinese, ASD-STE100. Identifiers, APIs, required technical terms stay English.
 - Tests: shallow to deep, split across files. No catch-all test file.
 - Simple and direct. No weird wiring. No needless abstractions.
-- Seed usernames only: `Yu`, `Chiang`, `Lin`, `Yang`. No password. Unknown username fails.
-- Login is case-insensitive. Store canonical casing. Map `Yu=A`, `Lin=B`, `Chiang=C`, `Yang=D`.
+- Seed usernames only: `Yu`, `Isa`, `Lin`, `Maggie`. No password. Unknown username fails.
+- Login is case-insensitive. Store canonical casing. Map `Yu=A`, `Lin=B`, `Isa=C`, `Maggie=D`.
 - `sessionStorage` key `sharemeter.username`. Do not use `localStorage` for login.
 - Write `storage/` at the repo root. Never Vite `public/`.
 - SQLite never stores trips.
@@ -353,7 +353,7 @@ Produce version v2. Keep sum of fares equal to totalMeter.
 加在 `web/src/types.ts` 或 `web/src/engine/match.ts`（擇一，全計畫同一來源）：
 
 ```ts
-export type Username = 'Yu' | 'Chiang' | 'Lin' | 'Yang'
+export type Username = 'Yu' | 'Isa' | 'Lin' | 'Maggie'
 
 export type SurplusAxis = 'fare' | 'walk' | 'ride' | 'ontime'
 
@@ -417,7 +417,7 @@ export type MatchRecord = {
 | `web/.env` | 本機 key。已 gitignore。勿提交 |
 | `web/.env.example` | 空的 `OPENROUTER_API_KEY=` |
 | `web/src/types.ts` | 需要時加公開型別 |
-| `web/src/data.ts` | 海報名 Yu／Lin／Chiang／Yang；新竹走廊預設起訖 |
+| `web/src/data.ts` | 海報名 Yu／Lin／Isa／Maggie；新竹走廊預設起訖 |
 | `web/src/auth.ts` | `sessionStorage` 讀寫 |
 | `web/src/engine/corridor.ts` | 步行圈 |
 | `web/src/engine/corridor.test.ts` | 圈測試 |
@@ -471,19 +471,19 @@ export type MatchRecord = {
 **Produces:**
 
 ```ts
-export const USERNAMES: Username[] = ['Yu', 'Chiang', 'Lin', 'Yang']
+export const USERNAMES: Username[] = ['Yu', 'Isa', 'Lin', 'Maggie']
 export const USERNAME_TO_RIDER: Record<Username, RiderId> = {
   Yu: 'A',
   Lin: 'B',
-  Chiang: 'C',
-  Yang: 'D',
+  Isa: 'C',
+  Maggie: 'D',
 }
 export function normalizeUsername(raw: string): string
 ```
 
-- [ ] `POSTER_RIDERS` 的 `name` 改為 `Yu` / `Lin` / `Chiang` / `Yang`
+- [ ] `POSTER_RIDERS` 的 `name` 改為 `Yu` / `Lin` / `Isa` / `Maggie`
 - [ ] 四人預設起訖都在新竹走廊，且以預設 `maxWalkMin` 能互走進對方上車圈與下車圈
-- [ ] 測試：`yu`→`Yu`、`YANG`→`Yang`、未知字原樣返回；`USERNAME_TO_RIDER.Chiang === 'C'`
+- [ ] 測試：`yu`→`Yu`、`MAGGIE`→`Maggie`、未知字原樣返回；`USERNAME_TO_RIDER.Isa === 'C'`
 - [ ] Run: `npm test -- src/engine/match.test.ts`
 
 ---
@@ -566,7 +566,7 @@ export function snapshotRoutePage(input: {
 **Produces:** `buildTheater`、prompt 常數、可選潤稿
 
 - [ ] theater 3–5 句英文；最後一行才可有自己的 `NT$`
-- [ ] 測試：Yu 的對白不含 `Chiang`／`Lin`／`Yang`
+- [ ] 測試：Yu 的對白不含 `Isa`／`Lin`／`Maggie`
 - [ ] 有 `OPENROUTER_API_KEY` 才呼叫；只覆寫 `theater[]`；失敗用 `buildTheater()`
 - [ ] Run: `npm test -- src/engine/theater.test.ts`
 
@@ -591,7 +591,7 @@ matches/*.json
 ```
 
 - [ ] 加 `better-sqlite3` 與 `@types/better-sqlite3`
-- [ ] tmp db seed 後 4 列；`yang` 找到 `Yang`；未知 404
+- [ ] tmp db seed 後 4 列；`maggie` 找到 `Maggie`；未知 404
 - [ ] `vite.config.ts` 掛 `matchPlugin(env.OPENROUTER_API_KEY ?? '')`
 - [ ] 手動：`curl` login `lin` 得 `"username":"Lin","riderId":"B"`
 
@@ -657,7 +657,7 @@ export function clearSessionUsername(): void
 
 1. `npm test` 全綠
 2. `npm run dev`
-3. 四窗登入 Yu／Chiang／Lin／Yang，session 不互相覆蓋
+3. 四窗登入 Yu／Isa／Lin／Maggie，session 不互相覆蓋
 4. `Chen` → Unknown user
 5. 只 Yu Match → Waiting
 6. Lin 再 Match（圈內）→ 兩窗自己的 theater 與自己的車資

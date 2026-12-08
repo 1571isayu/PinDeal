@@ -75,7 +75,7 @@ export function LoginScreen() {
         </label>
         {isLogin ? (
           <p className="form-hint">
-            {tr('Demo accounts Yu, Chiang, Lin, and Yang need no password.', 'Demo 帳號 Yu、Chiang、Lin、Yang 不用密碼。')}
+            {tr('Demo accounts Yu, Isa, Lin, and Maggie need no password.', 'Demo 帳號 Yu、Isa、Lin、Maggie 不用密碼。')}
           </p>
         ) : (
           <p className="form-hint">

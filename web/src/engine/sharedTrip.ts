@@ -3,6 +3,7 @@ import { haversineKm, projectOntoSegment } from './corridor.ts'
 import type { RoutePageSnapshot } from './routePage.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
 import { delaySecFromTrip, isNightAt, tariffAt, taxiMeter } from './taxiTariff.ts'
+import { vehicleFare, vehicleFor } from './vehicle.ts'
 
 // 一團共乘「一台車跑一趟」：從第一個上車點開到最後一個下車點，沿路停每個上下車點。
 // 伺服器不直接呼叫地圖服務。路線長度與時間用每個人自己的獨乘路線來估：
@@ -23,7 +24,7 @@ export type SharedTrip = {
   // 整趟共乘的道路距離（公里）與時間（分鐘）。
   distanceKm: number
   durationMin: number
-  // 整趟一次跳表的總車資（照第一個上車點所在地區的費率）。
+  // 整趟一次跳表的總車資（照第一個上車點所在地區的費率；大車再乘車種倍數）。
   meter: number
   tariffId: string
   // 每個人從上車到下車坐了幾分鐘。
@@ -99,12 +100,16 @@ export function sharedTrip(riders: SharedTripRider[], plan: ShareRoutePlan, atMs
   const distanceKm = legs.reduce((acc, leg) => acc + leg, 0)
   const durationMin = stops.length > 1 ? minutesBetween(0, stops.length - 1) : 0
   const tariff = tariffAt(stops[0]?.point ?? plan.spineA)
-  const meter = taxiMeter({
-    tariff,
-    distanceKm,
-    delaySec: delaySecFromTrip(distanceKm, durationMin),
-    night: isNightAt(atMs),
-  })
+  const vehicle = vehicleFor(riders.map(({ routePage }) => ({ accessible: routePage.accessible, bags: routePage.bags })))
+  const meter = vehicleFare(
+    taxiMeter({
+      tariff,
+      distanceKm,
+      delaySec: delaySecFromTrip(distanceKm, durationMin),
+      night: isNightAt(atMs),
+    }),
+    vehicle,
+  )
 
   const rideMinByRider: Partial<Record<RiderId, number>> = {}
   const boardMinByRider: Partial<Record<RiderId, number>> = {}

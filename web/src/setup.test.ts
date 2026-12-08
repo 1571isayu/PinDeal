@@ -34,7 +34,7 @@ describe('initialDemand', () => {
   })
 
   it('demo 帳號帶入人設，大小寫不分', () => {
-    expect(initialDemand('chiang')).toEqual(cloneRider('C'))
+    expect(initialDemand('isa')).toEqual(cloneRider('C'))
     expect(initialDemand('Yu')).toEqual(cloneRider('A'))
   })
 

@@ -43,8 +43,8 @@ afterEach(() => {
 })
 
 describe('pickGroup 車子放不下的團不選', () => {
-  it('行李加起來超過 2 件不選', () => {
-    const full = seedGroup(store, [rider('a', 1), rider('b', 1)])
+  it('行李加起來超過 4 件（大車也放不下）不選', () => {
+    const full = seedGroup(store, [rider('a', 2), rider('b', 2)])
     expect(pickGroup([full], rider('mia', 1))).toBeNull()
     expect(pickGroup([full], rider('mia', 0))?.id).toBe(full.id)
   })
@@ -55,7 +55,7 @@ describe('pickGroup 車子放不下的團不選', () => {
   })
 
   it('跳過放不下的團，選放得下的團', () => {
-    const full = seedGroup(store, [rider('a', 2)])
+    const full = seedGroup(store, [rider('a', 4)])
     const room = seedGroup(store, [rider('b', 0)])
     expect(pickGroup([full, room], rider('mia', 1))?.id).toBe(room.id)
   })
@@ -63,7 +63,7 @@ describe('pickGroup 車子放不下的團不選', () => {
 
 describe('joinMatch 車子條件', () => {
   it('放不下的人自己開一團等別人', async () => {
-    await joinMatch(store, rider('a', 2), { nowMs: T0 })
+    await joinMatch(store, rider('a', 4), { nowMs: T0 })
     await joinMatch(store, rider('b', 1), { nowMs: T0 + 1000 })
     const groups = collectingGroups(store)
     expect(groups).toHaveLength(2)
@@ -71,10 +71,10 @@ describe('joinMatch 車子條件', () => {
   })
 
   it('改設定後行李放不下：離開原團', async () => {
-    await joinMatch(store, rider('a', 1), { nowMs: T0 })
-    await joinMatch(store, rider('b', 1), { nowMs: T0 + 1000 })
+    await joinMatch(store, rider('a', 2), { nowMs: T0 })
+    await joinMatch(store, rider('b', 2), { nowMs: T0 + 1000 })
     expect(collectingGroups(store)).toHaveLength(1)
-    await joinMatch(store, rider('b', 2), { nowMs: T0 + 2000 })
+    await joinMatch(store, rider('b', 3), { nowMs: T0 + 2000 })
     expect(collectingGroups(store).map((group) => group.joins.length)).toEqual([1, 1])
   })
 })

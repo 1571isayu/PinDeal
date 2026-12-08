@@ -92,7 +92,7 @@ describe('叫車 API', () => {
     const first = (await (await call('/api/ride/confirm', tokens.Yu!)).json()) as { ride: RideView }
     expect(first.ride.status).toBe('waiting_others')
     expect(first.ride.lockedFare).toBeGreaterThan(0)
-    for (const name of ['Lin', 'Chiang', 'Yang']) await call('/api/ride/confirm', tokens[name]!)
+    for (const name of ['Lin', 'Isa', 'Maggie']) await call('/api/ride/confirm', tokens[name]!)
     const view = (await (await call('/api/ride', tokens.Yu!, 'GET')).json()) as { ride: RideView }
     expect(view.ride.status).toBe('dispatched')
     expect(view.ride.taxi?.plate).toBeTruthy()
@@ -100,7 +100,7 @@ describe('叫車 API', () => {
 
   it('派車 3 分鐘內取消：leave 回 fee 0', async () => {
     const tokens = await settleFour()
-    for (const name of ['Yu', 'Lin', 'Chiang', 'Yang']) await call('/api/ride/confirm', tokens[name]!)
+    for (const name of ['Yu', 'Lin', 'Isa', 'Maggie']) await call('/api/ride/confirm', tokens[name]!)
     const res = await call('/api/match/leave', tokens.Yu!)
     expect(await res.json()).toEqual({ ok: true, fee: 0 })
     const view = (await (await call('/api/ride', tokens.Yu!, 'GET')).json()) as { ride: RideView }

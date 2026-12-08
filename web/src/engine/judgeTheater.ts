@@ -3,6 +3,7 @@ import { parseDemand } from './parse.ts'
 import { formatWait, holdRemainingMs, holdStateOf } from './hold.ts'
 import { letterAt, majorityNeeded, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
 import type { ShareRoutePlan } from './shareRoute.ts'
+import { vehicleName } from './vehicle.ts'
 import { pick, type Lang } from '../lang.ts'
 
 export const JUDGE_POLL_MS = 2000
@@ -86,11 +87,11 @@ function settledThread(record: MatchRecord, lang: Lang): JudgeBlock[] {
   const need = majorityNeeded(record.riders.length)
   const soloSum = record.riders.reduce((acc, rider) => acc + rider.v1.soloFare, 0)
   const meter = record.trip?.meter ?? soloSum
-  const accessible = record.trip?.vehicle === 'accessible'
+  const vehicle = record.trip?.vehicle ?? 'standard'
   const km = record.trip?.distanceKm.toFixed(1) ?? '0'
   const min = Math.round(record.trip?.durationMin ?? 0)
   const tripCopy = record.trip
-    ? t(`${accessible ? 'accessible taxi' : 'taxi'}, ${km} km, ${min} min`, `${accessible ? '無障礙計程車' : '計程車'}，${km} km，${min} 分鐘`)
+    ? t(`${vehicleName(vehicle, 'en').replace('wheelchair ', '')}, ${km} km, ${min} min`, `${vehicleName(vehicle, 'zh')}，${km} km，${min} 分鐘`)
     : t('no shared trip', '沒有共乘')
   const kicked = record.riders.filter((rider) => rider.kicked)
   const n = record.riders.length

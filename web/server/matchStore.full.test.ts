@@ -56,7 +56,7 @@ describe('matchStore 滿員與再加入', () => {
     const again = await joinMatch(store, joinBody('D'), { nowMs: Date.parse(lastJoinAt) })
     expect(again.status).toBe('collecting')
     expect(again.joins).toHaveLength(1)
-    expect(again.joins[0]?.username).toBe('Yang')
+    expect(again.joins[0]?.username).toBe('Maggie')
     expect(again.riders).toEqual([])
   })
 

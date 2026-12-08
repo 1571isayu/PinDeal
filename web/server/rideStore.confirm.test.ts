@@ -55,10 +55,10 @@ describe('confirmRide 鎖定一口價', () => {
     confirmRide(store, 'Yu', T0 + 1000)
     confirmRide(store, 'Lin', T0 + 2000)
     expect(rideViewFor(store, 'Yu', T0 + 2500)?.status).toBe('waiting_others')
-    const yang = confirmRide(store, 'Yang', T0 + 3000)
-    expect(yang?.status).toBe('dispatched')
-    expect(yang?.taxi?.plate).toBeTruthy()
-    expect(rideViewFor(store, 'Yu', T0 + 3500)?.taxi).toEqual(yang?.taxi)
+    const maggie = confirmRide(store, 'Maggie', T0 + 3000)
+    expect(maggie?.status).toBe('dispatched')
+    expect(maggie?.taxi?.plate).toBeTruthy()
+    expect(rideViewFor(store, 'Yu', T0 + 3500)?.taxi).toEqual(maggie?.taxi)
   })
 })
 
@@ -69,19 +69,19 @@ describe('1 分鐘沒確認', () => {
     confirmRide(store, 'Lin', T0 + 2000)
     const yu = rideViewFor(store, 'Yu', T0 + MIN + 1)
     expect(yu?.status).toBe('dispatched')
-    // Yang 改成自己一團，還沒確認，可以再叫車。
-    const yang = readMatchFor(store, 'Yang')
-    expect(yang?.status).toBe('solo')
-    expect(yang?.riders).toHaveLength(1)
-    expect(rideViewFor(store, 'Yang', T0 + MIN + 2)?.status).toBe('unconfirmed')
+    // Maggie 改成自己一團，還沒確認，可以再叫車。
+    const maggie = readMatchFor(store, 'Maggie')
+    expect(maggie?.status).toBe('solo')
+    expect(maggie?.riders).toHaveLength(1)
+    expect(rideViewFor(store, 'Maggie', T0 + MIN + 2)?.status).toBe('unconfirmed')
   })
 
   it('自己搭的人按確認就直接派車', () => {
     settledShare(store)
     confirmRide(store, 'Yu', T0 + 1000)
     confirmRide(store, 'Lin', T0 + 2000)
-    rideViewFor(store, 'Yang', T0 + MIN + 1)
-    expect(confirmRide(store, 'Yang', T0 + MIN + 5000)?.status).toBe('dispatched')
+    rideViewFor(store, 'Maggie', T0 + MIN + 1)
+    expect(confirmRide(store, 'Maggie', T0 + MIN + 5000)?.status).toBe('dispatched')
   })
 
   it('沒確認的人太多、剩不到 2 人共乘：剩下的人改自己搭的一台車', () => {

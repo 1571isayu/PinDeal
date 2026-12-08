@@ -96,7 +96,7 @@ describe('很多團同時存在', () => {
   it('每個人找到的是自己所在的團', async () => {
     const first = await settleFour(T0)
     const next = await joinMatch(store, joinBody('B', 'mia_01'), { nowMs: T0 + 1000 })
-    expect(readMatchFor(store, 'Chiang')?.id).toBe(first.id)
+    expect(readMatchFor(store, 'Isa')?.id).toBe(first.id)
     expect(readMatchFor(store, 'mia_01')?.id).toBe(next.id)
   })
 

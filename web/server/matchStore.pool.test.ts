@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { blankDemand } from '../src/data.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { Place } from '../src/types.ts'
+import { haversineKm } from '../src/engine/corridor.ts'
 import {
   collectingGroups,
   emptyMatch,
@@ -35,8 +36,9 @@ function rider(username: string, pickup: Place, dropoff: Place, maxWalkMin = 10)
     routePage: snapshotRoutePage({
       pickup,
       dropoff,
-      soloDurationMin: 12,
-      soloDistanceKm: 2.4,
+      // 獨乘路線照兩點距離估（道路 = 直線 × 1.3，時速 22 km）。
+      soloDurationMin: Math.max(1, Math.round(((haversineKm(pickup, dropoff) * 1.3) / 22) * 60)),
+      soloDistanceKm: Number((haversineKm(pickup, dropoff) * 1.3).toFixed(1)),
       extraTimeMin: demand.maxDetourMin,
       maxWalkMin,
       bags: 0,

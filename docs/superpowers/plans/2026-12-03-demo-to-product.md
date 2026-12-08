@@ -43,7 +43,7 @@
 
 ## 第 2 步：帳號 ✅
 
-**現在：** 只有 Yu、Chiang、Lin、Yang，打名字就登入。每個帳號固定對應一個字母（`Yu=A`），`RiderId` 型別只有 `'A' | 'B' | 'C' | 'D'`。
+**現在：** 只有 Yu、Isa、Lin、Maggie，打名字就登入。每個帳號固定對應一個字母（`Yu=A`），`RiderId` 型別只有 `'A' | 'B' | 'C' | 'D'`。
 
 - [x] `users` 表加上密碼雜湊（scrypt + salt）；舊資料庫自動補欄位；新增 `/api/register`、`/api/logout`、`/api/me`
 - [x] 登入後發 token（存在分頁的 `sessionStorage`，用 `Authorization: Bearer` 帶上）。不用 cookie：demo 需要同一個瀏覽器的每個分頁登入不同的人

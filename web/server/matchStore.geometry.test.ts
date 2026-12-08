@@ -113,7 +113,7 @@ describe('join 幾何門', () => {
     expect(readMatchById(store, first.id)).toEqual(first)
 
     const originMiss = await joinMatch(store, joinAt('C', farPickup, PLACES.nthuLibrary, 8))
-    expect(originMiss.joins.map((join) => join.username)).toEqual(['Chiang'])
+    expect(originMiss.joins.map((join) => join.username)).toEqual(['Isa'])
     expect(readMatchById(store, first.id)).toEqual(first)
   })
 
@@ -144,10 +144,10 @@ describe('join 幾何門', () => {
     const record = await joinMatch(store, bodies[2]!, { nowMs: t0 + 2000 })
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(3)
-    expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin', 'Chiang'])
+    expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin', 'Isa'])
     const settled = await flushHold(store, { nowMs: t0 + 2000 + HOLD_IDLE_MS })
     expect(settled.status).toBe('settled')
     expect(settled.riders).toHaveLength(3)
-    expect(settled.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Chiang'])
+    expect(settled.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Isa'])
   })
 })

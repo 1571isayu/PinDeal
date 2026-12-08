@@ -107,8 +107,9 @@ export function TrackScreen() {
           <article className="taxi-info">
             <strong className="taxi-plate">{ride.taxi.plate}</strong>
             <span>
-              {tr(ride.taxi.color, ride.taxi.color === 'Yellow' ? '黃色' : ride.taxi.color)} {ride.taxi.model} ({ride.taxi.year})
+              {tr(ride.taxi.color, ride.taxi.color === 'Yellow' ? '黃色' : ride.taxi.color === 'Black' ? '黑色' : ride.taxi.color)} {ride.taxi.model} ({ride.taxi.year})
               {ride.taxi.accessible ? ` · ${tr('Wheelchair accessible', '無障礙車')}` : ''}
+              {ride.taxi.vehicle === 'large' ? ` · ${tr('Large taxi (6 seats)', '大車（6 人座）')}` : ''}
             </span>
             <span>
               {ride.taxi.driverName} · ★ {ride.taxi.rating.toFixed(1)} · {tr('License', '執業登記證')} {ride.taxi.driverLicense}

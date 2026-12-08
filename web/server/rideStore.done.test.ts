@@ -17,7 +17,7 @@ afterEach(() => {
 describe('上車到下車', () => {
   it('上車後是 on_board；到下車時間扣款，扣的是一口價', () => {
     settledShare(store)
-    for (const name of ['Yu', 'Lin', 'Yang']) confirmRide(store, name, T0 + 1000)
+    for (const name of ['Yu', 'Lin', 'Maggie']) confirmRide(store, name, T0 + 1000)
     const ready = rideViewFor(store, 'Yu', T0 + 2000)!
     const pickup = Date.parse(ready.pickupAt!)
     expect(boardRide(store, 'Yu', pickup + 1000)?.status).toBe('on_board')
@@ -31,8 +31,8 @@ describe('上車到下車', () => {
 
   it('每個人的上車時間依自己在路線上的位置，不早於派車', () => {
     settledShare(store)
-    for (const name of ['Yu', 'Lin', 'Yang']) confirmRide(store, name, T0 + 1000)
-    for (const name of ['Yu', 'Lin', 'Yang']) {
+    for (const name of ['Yu', 'Lin', 'Maggie']) confirmRide(store, name, T0 + 1000)
+    for (const name of ['Yu', 'Lin', 'Maggie']) {
       const view = rideViewFor(store, name, T0 + 2000)!
       expect(Date.parse(view.pickupAt!)).toBeGreaterThan(Date.parse(view.dispatchedAt!))
       expect(Date.parse(view.dropoffAt!)).toBeGreaterThan(Date.parse(view.pickupAt!))
@@ -41,7 +41,7 @@ describe('上車到下車', () => {
 
   it('下車後開新的一團，舊的叫車紀錄不會擋住新的', () => {
     settledShare(store)
-    for (const name of ['Yu', 'Lin', 'Yang']) confirmRide(store, name, T0 + 1000)
+    for (const name of ['Yu', 'Lin', 'Maggie']) confirmRide(store, name, T0 + 1000)
     const ready = rideViewFor(store, 'Yu', T0 + 2000)!
     boardRide(store, 'Yu', Date.parse(ready.pickupAt!) + 1000)
     const after = Date.parse(ready.dropoffAt!) + 60_000
