@@ -25,8 +25,8 @@ function real(joinCount: number, openedAt: string | null = AT, lastJoinAt: strin
 }
 
 describe('等待時間常數', () => {
-  it('demo 閒置 5 秒；一般帳號最多等 3 分鐘', () => {
-    expect(HOLD_IDLE_MS).toBe(5_000)
+  it('demo 閒置 20 秒（demo 時有時間切換視窗）；一般帳號最多等 3 分鐘', () => {
+    expect(HOLD_IDLE_MS).toBe(20_000)
     expect(HOLD_MAX_WAIT_MS).toBe(180_000)
   })
 })
@@ -59,23 +59,23 @@ describe('holdExpired 共同規則', () => {
   })
 })
 
-describe('holdExpired demo：最後一人加入後閒置 5 秒', () => {
-  it('4999ms 不到期，5000ms 到期', () => {
-    expect(holdExpired(demo(1), T0 + 4_999)).toBe(false)
-    expect(holdExpired(demo(1), T0 + 5_000)).toBe(true)
+describe('holdExpired demo：最後一人加入後閒置 20 秒', () => {
+  it('差 1ms 不到期，剛好到就到期', () => {
+    expect(holdExpired(demo(1), T0 + HOLD_IDLE_MS - 1)).toBe(false)
+    expect(holdExpired(demo(1), T0 + HOLD_IDLE_MS)).toBe(true)
   })
 
   it('2、3 人一樣', () => {
-    expect(holdExpired(demo(2), T0 + 5_000)).toBe(true)
-    expect(holdExpired(demo(3), T0 + 5_000)).toBe(true)
+    expect(holdExpired(demo(2), T0 + HOLD_IDLE_MS)).toBe(true)
+    expect(holdExpired(demo(3), T0 + HOLD_IDLE_MS)).toBe(true)
   })
 
   it('有人新加入（lastJoinAt 變晚）就重新計時', () => {
-    expect(holdExpired(demo(2, iso(T0 + 4_000)), T0 + 5_000)).toBe(false)
+    expect(holdExpired(demo(2, iso(T0 + 4_000)), T0 + HOLD_IDLE_MS)).toBe(false)
   })
 
   it('lastJoinAt 不明時不到期', () => {
-    expect(holdExpired(demo(1, null), T0 + 20_000)).toBe(false)
+    expect(holdExpired(demo(1, null), T0 + 10 * HOLD_IDLE_MS)).toBe(false)
   })
 })
 
@@ -97,7 +97,7 @@ describe('holdExpired real：從開始收人起最多 3 分鐘', () => {
 
 describe('holdRemainingMs', () => {
   it('demo 剩下的毫秒數', () => {
-    expect(holdRemainingMs(demo(1), T0 + 4_999)).toBe(1)
+    expect(holdRemainingMs(demo(1), T0 + HOLD_IDLE_MS - 1)).toBe(1)
   })
 
   it('real 剩下的毫秒數', () => {
@@ -133,7 +133,7 @@ describe('倒數文案', () => {
   })
 
   it('剩餘時間無條件進位到秒', () => {
-    expect(holdWaitLine(demo(1), T0 + 1)).toBe('Solo taxi in 5s if no one joins.')
+    expect(holdWaitLine(demo(1), T0 + 1)).toBe('Solo taxi in 20s if no one joins.')
     expect(holdWaitLine(real(2), T0 + 1)).toBe('Match starts in 3:00 if no one else joins.')
   })
 })

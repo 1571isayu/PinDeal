@@ -1,11 +1,11 @@
 import { pick, type Lang } from '../lang.ts'
 // 收人中的團什麼時候出發。
 // - real（一般帳號）：從開始收人起最多等 HOLD_MAX_WAIT_MS。後來有人加入也不延長，所以第一個人最多等這麼久。
-// - demo（全團都是 demo 帳號）：最後一人加入後閒置 HOLD_IDLE_MS。demo 要怎麼等之後再決定。
+// - demo（全團都是 demo 帳號）：最後一人加入後閒置 HOLD_IDLE_MS（20 秒），讓 demo 時有時間切換視窗按配對。
 // 兩種都一樣：湊滿 4 人立刻出發。
 export type HoldMode = 'demo' | 'real'
 
-export const HOLD_IDLE_MS = 5_000
+export const HOLD_IDLE_MS = 20_000
 export const HOLD_MAX_WAIT_MS = 3 * 60_000
 
 export type HoldState = {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { HOLD_IDLE_MS } from './hold'
 import { cloneHsinchuRider } from '../data'
 import { projectOntoSegment } from './corridor'
 import { MATCH_POLL_MS } from './matchApi'
@@ -123,7 +124,7 @@ describe('judgeThread collecting', () => {
 
   it('sys 行在房名單後加剩餘秒', () => {
     const lastJoinAt = '2026-09-20T00:00:00.000Z'
-    const nowMs = Date.parse(lastJoinAt) + 3_000
+    const nowMs = Date.parse(lastJoinAt) + HOLD_IDLE_MS - 2_000
     const record = { ...collectingOf('A', 'B'), lastJoinAt }
     const sys = judgeThread(record, nowMs).find((block) => block.kind === 'sys')
     expect(sys?.kind).toBe('sys')

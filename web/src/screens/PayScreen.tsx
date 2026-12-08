@@ -15,6 +15,7 @@ import { placesOf } from '../components/RequirePlaces'
 import { youAreNthRiderCopy } from '../labels'
 import { pick, useLang, useTr, type Lang } from '../i18n'
 import { useTrip } from '../TripContext'
+import { useStable } from '../useStable'
 
 function sliceDrive(route: DrivingRoute, booking: ReturnType<typeof bookingMapView>): DrivingRoute {
   return { ...route, polyline: sliceShareDrive(route.polyline, booking) }
@@ -52,9 +53,9 @@ export function PayScreen() {
   const ended = ride?.status === 'cancelled' || ride?.status === 'no_show'
   const username = readSessionUsername() ?? usernameForRider(you.id)
   const { origin, destination } = placesOf(you)
-  const booking = useMemo(
-    () => bookingMapView(match, username, origin, destination),
-    [match, username, destination, origin],
+  // 每秒輪詢會拿到新的團檔；上下車點沒變時沿用同一個 booking，路線才不會一直重畫。
+  const booking = useStable(
+    useMemo(() => bookingMapView(match, username, origin, destination), [match, username, destination, origin]),
   )
   const [drive, setDrive] = useState<DrivingRoute>(() =>
     straightRoute(booking.origin, booking.dest, booking.vias),

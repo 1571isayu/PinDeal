@@ -17,6 +17,7 @@ import { interpolate } from '../geo'
 import { youBoardCopy } from '../labels'
 import { useLang, useTr } from '../i18n'
 import { useTrip } from '../TripContext'
+import { useStable } from '../useStable'
 import type { LatLng } from '../types'
 
 export function TrackScreen() {
@@ -33,9 +34,9 @@ export function TrackScreen() {
   const eta = minutesUntil(ride?.pickupAt ?? null, nowMs)
   const finished = ride?.status === 'done' || ride?.status === 'cancelled' || ride?.status === 'no_show'
   const { origin, destination } = placesOf(you)
-  const booking = useMemo(
-    () => bookingMapView(match, username, origin, destination),
-    [match, username, destination, origin],
+  // 每秒輪詢會拿到新的團檔；上下車點沒變時沿用同一個 booking，路線才不會一直重畫。
+  const booking = useStable(
+    useMemo(() => bookingMapView(match, username, origin, destination), [match, username, destination, origin]),
   )
   const walkCircles = ownWalkCircles(match, username, { origin, destination, maxWalkMin: you.maxWalkMin })
   const ownPickup = origin

@@ -6,6 +6,7 @@ import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.t
 import type { RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, readMatch, resetMatch, type TheaterRewriter, openMatchStore, type MatchStore, readMatchFor } from './matchStore.ts'
 import { seedMatch } from './matchStore.testUtil.ts'
+import { HOLD_IDLE_MS } from '../src/engine/hold.ts'
 
 // 固定在台灣白天（14:00），避免夜間加成讓車資隨測試時間改變。
 const DAY_MS = Date.parse('2026-09-20T06:00:00.000Z')
@@ -300,21 +301,21 @@ describe('matchStore', () => {
     expect(called).toBe(false)
   })
 
-  it('t=0 join Yu，t=4999 flush 仍 collecting', async () => {
+  it('t=0 join Yu，閒置時間到之前 flush 仍 collecting', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
-    const record = await flushHold(store, { nowMs: T0 + 4_999 })
+    const record = await flushHold(store, { nowMs: T0 + HOLD_IDLE_MS - 1 })
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(1)
     expect(record.riders).toEqual([])
     expect(record.lastJoinAt).toBe(isoAt(T0))
   })
 
-  it('t=0 join Yu，t=5000 flush 成一人 solo，可進 Pay', async () => {
+  it('t=0 join Yu，閒置時間到 flush 成一人 solo，可進 Pay', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     const solo = runMatch([
       { username: 'Yu', demand: cloneHsinchuRider('A'), routePage: pageFromDemand(cloneHsinchuRider('A')) },
     ], DAY_MS)
-    const record = await flushHold(store, { nowMs: T0 + 5_000 })
+    const record = await flushHold(store, { nowMs: T0 + HOLD_IDLE_MS })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yu')
@@ -323,16 +324,16 @@ describe('matchStore', () => {
     expect(isMatchReady(record, 'Yu')).toBe(true)
   })
 
-  it('Yu 後 Lin 在 t=1000，t=6000 flush 對兩人 runMatch', async () => {
+  it('Yu 後 Lin 在 t=1000，再閒置到期 flush 對兩人 runMatch', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
     const engine = runMatch([
       { username: 'Yu', demand: cloneHsinchuRider('A'), routePage: pageFromDemand(cloneHsinchuRider('A')) },
       { username: 'Lin', demand: cloneHsinchuRider('B'), routePage: pageFromDemand(cloneHsinchuRider('B')) },
     ], DAY_MS)
-    const stillOpen = await flushHold(store, { nowMs: T0 + 1000 + 4_999 })
+    const stillOpen = await flushHold(store, { nowMs: T0 + 1000 + HOLD_IDLE_MS - 1 })
     expect(stillOpen.status).toBe('collecting')
-    const record = await flushHold(store, { nowMs: T0 + 6_000 })
+    const record = await flushHold(store, { nowMs: T0 + 1000 + HOLD_IDLE_MS })
     expect(record.status).toBe(engine.status)
     expect(['settled', 'solo']).toContain(record.status)
     expect(record.riders).toHaveLength(2)
@@ -340,11 +341,11 @@ describe('matchStore', () => {
     expect(record.riders[0]?.finalFare).toBe(engine.riders[0]?.finalFare)
   })
 
-  it('圈不合不重設時鐘，t=5000 flush 仍只結 Yu', async () => {
+  it('圈不合不重設時鐘，閒置時間到 flush 仍只結 Yu', async () => {
     const first = await joinMatch(store, joinBody('A'), { nowMs: T0 })
     await joinMatch(store, farJoin('B'), { nowMs: T0 + 4000 })
     expect(readMatchFor(store, 'Yu')?.lastJoinAt).toBe(first.lastJoinAt)
-    const record = await flushHold(store, { nowMs: T0 + 5_000 })
+    const record = await flushHold(store, { nowMs: T0 + HOLD_IDLE_MS })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yu')
@@ -353,7 +354,7 @@ describe('matchStore', () => {
   it('兩人 idle 到期後第 3 人開新團', async () => {
     await joinMatch(store, joinBody('A'), { nowMs: T0 })
     await joinMatch(store, joinBody('B'), { nowMs: T0 + 1000 })
-    const chiang = await joinMatch(store, joinBody('C'), { nowMs: T0 + 20_000 })
+    const chiang = await joinMatch(store, joinBody('C'), { nowMs: T0 + 1000 + HOLD_IDLE_MS })
     expect(chiang.status).toBe('collecting')
     expect(chiang.joins).toHaveLength(1)
     expect(chiang.joins[0]?.username).toBe('Chiang')
@@ -386,7 +387,7 @@ describe('matchStore', () => {
         lastJoinAt: isoAt(T0),
       }),
     )
-    const record = await flushHold(store, { nowMs: T0 + 5_000 })
+    const record = await flushHold(store, { nowMs: T0 + HOLD_IDLE_MS })
     expect(record.status).toBe('solo')
     expect(record.riders).toHaveLength(1)
     expect(record.riders[0]?.username).toBe('Yang')

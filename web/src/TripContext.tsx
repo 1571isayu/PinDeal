@@ -16,6 +16,7 @@ import { keepOwnMatch } from './engine/matchView'
 import type { MatchJoinBody } from './engine/routePage'
 import { demandFromLastSetup, initialDemand } from './setup'
 import type { Place, RiderDemand, SavedSlot, SavedSlotId } from './types'
+import { sameOrNext } from './useStable'
 
 type TripContextValue = {
   you: RiderDemand
@@ -70,7 +71,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
 
   const absorbMatch = useCallback(
     (record: MatchRecord) => {
-      setMatch((current) => keepOwnMatch(current, record, sessionUsername()))
+      // 內容沒變就保留原本的物件，畫面不用重算。
+      setMatch((current) => sameOrNext(current, keepOwnMatch(current, record, sessionUsername())))
     },
     [sessionUsername],
   )

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { blankDemand, cloneHsinchuRider } from '../src/data.ts'
-import { HOLD_MAX_WAIT_MS } from '../src/engine/hold.ts'
+import { HOLD_IDLE_MS, HOLD_MAX_WAIT_MS } from '../src/engine/hold.ts'
 import { usernameForRider } from '../src/engine/match.ts'
 import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.ts'
 import type { RiderDemand, RiderId } from '../src/types.ts'
@@ -76,7 +76,7 @@ describe('等待規則跟著團員', () => {
     expect(record.lastJoinAt).toBe(new Date(T0 + 60_000).toISOString())
   })
 
-  it('一般帳號的團：開團 3 分鐘後成交，不是閒置 5 秒', async () => {
+  it('一般帳號的團：開團 3 分鐘後成交，不是閒置就成交', async () => {
     await joinMatch(store, realJoin('mia_01', 'A'), { nowMs: T0 })
     await joinMatch(store, realJoin('kai_02', 'B'), { nowMs: T0 + 1000 })
     await flushHold(store, { nowMs: T0 + 10_000 })
@@ -131,9 +131,9 @@ describe('leaveMatch 已成團、還沒叫車', () => {
   it('剩 1 人時全團改成獨乘', async () => {
     await joinMatch(store, demoJoin('A'), { nowMs: T0 })
     await joinMatch(store, demoJoin('B'), { nowMs: T0 + 100 })
-    await flushHold(store, { nowMs: T0 + 10_000 })
+    await flushHold(store, { nowMs: T0 + 100 + HOLD_IDLE_MS })
     expect(readMatchFor(store, 'Yu')?.status).toBe('settled')
-    await leaveMatch(store, 'Lin', { nowMs: T0 + 11_000 })
+    await leaveMatch(store, 'Lin', { nowMs: T0 + 1000 + HOLD_IDLE_MS })
     expect(readMatchFor(store, 'Yu')?.status).toBe('solo')
   })
 })

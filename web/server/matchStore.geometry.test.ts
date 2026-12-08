@@ -6,6 +6,7 @@ import { snapshotRoutePage, type MatchJoinBody } from '../src/engine/routePage.t
 import { planShareRoute } from '../src/engine/shareRoute.ts'
 import type { Place, RiderDemand, RiderId } from '../src/types.ts'
 import { flushHold, joinMatch, openMatchStore, type MatchStore, writeMatch, readMatchById } from './matchStore.ts'
+import { HOLD_IDLE_MS } from '../src/engine/hold.ts'
 
 function pageFrom(
   demand: RiderDemand,
@@ -96,7 +97,7 @@ describe('join 幾何門', () => {
     const record = await joinMatch(store, corridorJoin('B'), { nowMs: t0 + 1000 })
     expect(record.status).toBe('collecting')
     expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin'])
-    const settled = await flushHold(store, { nowMs: t0 + 16_000 })
+    const settled = await flushHold(store, { nowMs: t0 + 1000 + HOLD_IDLE_MS })
     expect(settled.status).toBe('settled')
     expect(settled.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin'])
   })
@@ -144,7 +145,7 @@ describe('join 幾何門', () => {
     expect(record.status).toBe('collecting')
     expect(record.joins).toHaveLength(3)
     expect(record.joins.map((join) => join.username)).toEqual(['Yu', 'Lin', 'Chiang'])
-    const settled = await flushHold(store, { nowMs: t0 + 17_000 })
+    const settled = await flushHold(store, { nowMs: t0 + 2000 + HOLD_IDLE_MS })
     expect(settled.status).toBe('settled')
     expect(settled.riders).toHaveLength(3)
     expect(settled.riders.map((rider) => rider.username)).toEqual(['Yu', 'Lin', 'Chiang'])
