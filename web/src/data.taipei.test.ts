@@ -5,7 +5,8 @@ import { runMatch, usernameForRider, type MatchSeed } from './engine/match'
 import { parseDemand } from './engine/parse'
 import { snapshotRoutePage } from './engine/routePage'
 
-// demo 帳號預設在台北。用接近真實的獨乘路線（道路 = 直線 × 1.3，時速 22 km）確認 demo 能成團。
+// demo 帳號預設是「大安區的鄰居一起去桃園機場」。用接近真實的獨乘路線
+// （道路 = 直線 × 1.3；市區時速 22 km，超過 15 km 的長程走高速公路算時速 45 km）確認 demo 能成團。
 const DAY = Date.parse('2026-12-05T06:00:00.000Z')
 
 function seedFrom(id: 'A' | 'B' | 'C' | 'D'): MatchSeed {
@@ -17,7 +18,7 @@ function seedFrom(id: 'A' | 'B' | 'C' | 'D'): MatchSeed {
     routePage: snapshotRoutePage({
       pickup: demand.origin!,
       dropoff: demand.destination!,
-      soloDurationMin: Math.round((km / 22) * 60),
+      soloDurationMin: Math.round((km / (km > 15 ? 45 : 22)) * 60),
       soloDistanceKm: Number(km.toFixed(1)),
       extraTimeMin: demand.maxDetourMin,
       maxWalkMin: demand.maxWalkMin,
@@ -38,10 +39,10 @@ describe('台北 demo 人設', () => {
       '國立臺北教育大學',
     ])
     expect(['A', 'B', 'C', 'D'].map((id) => cloneRider(id as 'A').destination?.name)).toEqual([
-      '臺北車站',
-      '中山',
-      '臺北車站',
-      '臺北車站',
+      '桃園機場第二航廈',
+      '桃園機場第二航廈',
+      '桃園機場第二航廈',
+      '桃園機場第二航廈',
     ])
   })
 
@@ -59,8 +60,8 @@ describe('台北 demo 人設', () => {
     }
   })
 
-  it('三人（Yu、Lin、Chiang）與四人都能共乘成團，用台北的費率', () => {
-    for (const ids of [['A', 'B', 'C'], ['A', 'C'], ['B', 'C'], ['A', 'B', 'C', 'D']] as const) {
+  it('去機場：任兩人、三人、四人都能共乘成團，用台北的費率，每人都比自己搭便宜', () => {
+    for (const ids of [['A', 'B', 'C'], ['A', 'B'], ['A', 'C'], ['B', 'C'], ['A', 'B', 'C', 'D']] as const) {
       const record = runMatch(ids.map(seedFrom), DAY)
       expect(record.status).toBe('settled')
       expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
@@ -68,4 +69,12 @@ describe('台北 demo 人設', () => {
       for (const rider of record.riders) expect(rider.finalFare).toBeLessThan(rider.v1.soloFare)
     }
   })
+})
+
+it('去機場一趟自己搭超過 NT$1000，三人共乘每人省一半以上', () => {
+  const record = runMatch((['A', 'B', 'C'] as const).map(seedFrom), DAY)
+  for (const rider of record.riders) {
+    expect(rider.v1.soloFare).toBeGreaterThan(1000)
+    expect(rider.finalFare).toBeLessThan(rider.v1.soloFare / 2)
+  }
 })
