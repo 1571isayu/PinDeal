@@ -34,7 +34,7 @@ export type ApiOptions = {
 }
 
 // 回傳 true：此請求是 API，已回應。回傳 false：不是 API，交給下一個處理者。
-export type ApiHandler = (req: IncomingMessage, res: ServerResponse) => boolean
+export type ApiHandler = ((req: IncomingMessage, res: ServerResponse) => boolean) & { close?: () => void }
 
 // 開發（Vite plugin）與正式（server/index.ts）共用同一個 API。
 export function createApi(options: ApiOptions): ApiHandler {
@@ -46,7 +46,7 @@ export function createApi(options: ApiOptions): ApiHandler {
   openRides(matches)
   const { apiKey } = options
 
-  return (req, res) => {
+  const handler: ApiHandler = (req, res) => {
     const url = req.url?.split('?')[0] ?? ''
 
     if (url === '/api/register' && req.method === 'POST') {
@@ -244,6 +244,9 @@ export function createApi(options: ApiOptions): ApiHandler {
     }
     return false
   }
+  // dev server 熱更新時換新的 API，舊的資料庫連線要關掉。
+  handler.close = () => db.close()
+  return handler
 }
 
 function sessionBody(user: UserRecord, token: string) {
