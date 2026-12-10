@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cloneHsinchuRider } from '../data'
 import {
   adoptVersion,
+  fareNudgeOf,
   hitsWall,
   majorityNeeded,
   normalizeUsername,
@@ -141,7 +142,7 @@ describe('splitBySolo', () => {
 describe('pitchFromDemand', () => {
   it('依 priority 選軸', () => {
     expect(pitchFromDemand(cloneHsinchuRider('A'))).toMatchObject({ axis: 'ontime', give: 'fare' })
-    expect(pitchFromDemand(cloneHsinchuRider('B'))).toMatchObject({ axis: 'fare', give: 'walk' })
+    expect(pitchFromDemand({ ...cloneHsinchuRider('B'), priority: 'price' })).toMatchObject({ axis: 'fare', give: 'walk' })
     expect(pitchFromDemand(cloneHsinchuRider('C'))).toMatchObject({ axis: 'walk', give: 'fare' })
     expect(pitchFromDemand(cloneHsinchuRider('D'))).toMatchObject({ axis: 'ride', give: 'fare' })
   })
@@ -232,5 +233,13 @@ describe('scoreOffer 依「我最在意」加權', () => {
     const cheaper = { ...offer, fare: 76, walkMin: 5 }
     expect(scoreOffer(cheaper, walls)).toBeLessThan(scoreOffer(offer, walls))
     expect(scoreOffer(cheaper, walls, 'price')).toBeGreaterThan(scoreOffer(offer, walls, 'price'))
+  })
+})
+
+describe('fareNudgeOf', () => {
+  it('v2 的車資交換是 v1 車資的 3%，至少 NT$1', () => {
+    expect(fareNudgeOf(458)).toBe(14)
+    expect(fareNudgeOf(53)).toBe(2)
+    expect(fareNudgeOf(10)).toBe(1)
   })
 })

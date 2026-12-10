@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PLACES } from '../data'
 import { riderCircles } from './corridor'
 import { planShareRoute, walkMinBetween, type ShareRiderInput, type ShareRoutePlan } from './shareRoute'
-import { applyPlanPitch } from './v2Plan'
+import { applyPlanPitch, tidyLoneStops } from './v2Plan'
 import type { Place, RiderId } from '../types'
 
 function inputOf(riderId: RiderId, pickup: Place, dropoff: Place, maxWalkMin: number): ShareRiderInput {
@@ -81,5 +81,23 @@ describe('applyPlanPitch 準時／少繞路（請途中的人走到別人的站�
     const result = applyPlanPitch(doorPlan(), [yu, lin, isa], 'C', 'clear')
     expect(result.changed).toBe(false)
     expect(result.helpers).toEqual([])
+  })
+})
+
+describe('tidyLoneStops', () => {
+  it('變成自己一個人在集合點上車的人，改在自己門口上車，不用走路', () => {
+    const plan = planShareRoute([yu, lin, isa])!
+    const lone = applyPlanPitch(plan, [yu, lin, isa], 'B', 'door').plan
+    expect(lone.byRider.A!.walkMin).toBeGreaterThan(0)
+    const tidy = tidyLoneStops(lone, [yu, lin, isa])
+    expect(tidy.byRider.A!.board).toMatchObject({ lat: yu.pickup.lat, lng: yu.pickup.lng })
+    expect(tidy.byRider.A!.walkMin).toBe(0)
+  })
+
+  it('跟別人同一站的人不動', () => {
+    const plan = planShareRoute([yu, lin, isa])!
+    const tidy = tidyLoneStops(plan, [yu, lin, isa])
+    expect(tidy.byRider.A!.board).toEqual(plan.byRider.A!.board)
+    expect(tidy.byRider.B!.board).toEqual(plan.byRider.B!.board)
   })
 })

@@ -207,7 +207,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     luggageCount: 1,
     accessibility: false,
     extraDemand: '',
-    priority: 'price',
+    priority: 'walk',
     extraPay: false,
     privateFloor: {
       maxFare: 700,

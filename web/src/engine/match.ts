@@ -7,7 +7,7 @@ import { sharedTrip } from './sharedTrip.ts'
 import { soloMeter } from './taxiTariff.ts'
 import { fitVehicle, vehicleFor, type VehicleId, type VehicleNeed } from './vehicle.ts'
 import { buildTheater } from './theater.ts'
-import { applyPlanPitch, type PitchResult, type PlanPitch } from './v2Plan.ts'
+import { applyPlanPitch, tidyLoneStops, type PitchResult, type PlanPitch } from './v2Plan.ts'
 
 export type { Username }
 
@@ -113,7 +113,12 @@ export const USERNAME_TO_RIDER: Record<DemoUsername, RiderId> = {
   Maggie: 'D',
 }
 
-const FARE_NUDGE = 8
+// v2 的車資交換：提出要求的人 v1 車資的 3%（至少 NT$1）。長程多換一點，短程少換一點。
+export const FARE_NUDGE_RATE = 0.03
+
+export function fareNudgeOf(v1Fare: number): number {
+  return Math.max(1, Math.round(v1Fare * FARE_NUDGE_RATE))
+}
 
 // 團內代號依加入順序：第 1 人 A，第 2 人 B，以此類推。
 export const RIDER_LETTERS: RiderId[] = ['A', 'B', 'C', 'D']
@@ -599,7 +604,7 @@ type V2Draft = {
 
 // 依目前沒被擋下的 pitch，照加入順序一個一個改路線，再用新路線重算一趟車。
 // 車資：新的一趟跳表照獨乘價比例分，再加上 pitch 的車資移轉（總和為 0）：
-// 提出要求的人 ±FARE_NUDGE；對方是幫忙多走路的人（準時／少繞路），否則是其他所有人，照 v1 車資比例分。
+// 提出要求的人 ±fareNudgeOf(v1 車資)；對方是幫忙多走路的人（準時／少繞路），否則是其他所有人，照 v1 車資比例分。
 function draftV2(riders: MatchRider[], v1Plan: ShareRoutePlan, held: boolean[], atMs: number): V2Draft {
   const inputs = shareInputsOf(riders)
   let plan = v1Plan
@@ -612,14 +617,15 @@ function draftV2(riders: MatchRider[], v1Plan: ShareRoutePlan, held: boolean[], 
     if (!result) return
     plan = result.plan
     changed[index] = true
-    transfers[index] = (transfers[index] ?? 0) + fareSign * FARE_NUDGE
+    const nudge = fareNudgeOf(rider.v1.fare)
+    transfers[index] = (transfers[index] ?? 0) + fareSign * nudge
     const others = riders
       .map((other, otherIndex) => ({ other, otherIndex }))
       .filter(({ other, otherIndex }) =>
         otherIndex !== index && (result.helpers.length === 0 || result.helpers.includes(other.riderId)),
       )
     const shares = splitByWeight(
-      -fareSign * FARE_NUDGE,
+      -fareSign * nudge,
       others.map(({ other }) => other.v1.fare),
     )
     others.forEach(({ otherIndex }, k) => {
@@ -627,6 +633,7 @@ function draftV2(riders: MatchRider[], v1Plan: ShareRoutePlan, held: boolean[], 
     })
   })
   if (!changed.some(Boolean)) return { plan: v1Plan, slices: riders.map((rider) => ({ ...rider.v1 })), changed }
+  plan = tidyLoneStops(plan, inputs)
   const trip = sharedTrip(riders, plan, atMs)
   const fares = splitBySolo(
     riders.map((rider) => rider.v1.soloFare),

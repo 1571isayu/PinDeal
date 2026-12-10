@@ -140,3 +140,22 @@ export function applyPlanPitch(
   if (helpers.length === 0) return { plan, changed: false, helpers: [] }
   return { plan: next, changed: true, helpers }
 }
+
+// v2 改完後整理：有人變成自己一個人在集合點上車（或下車），那一站本來就要停，
+// 改成停在他自己門口，站數不變，他也不用走那段路。
+export function tidyLoneStops(plan: ShareRoutePlan, inputs: ShareRiderInput[]): ShareRoutePlan {
+  const next = copyPlan(plan)
+  for (const input of inputs) {
+    const snap = next.byRider[input.riderId]
+    if (!snap) continue
+    let moved = false
+    for (const end of ['board', 'alight'] as const) {
+      const home = homeOf(input, end)
+      if (samePoint(snap[end], home) || !aloneAt(next, input.riderId, end)) continue
+      snap[end] = { lat: home.lat, lng: home.lng }
+      moved = true
+    }
+    if (moved) refreshWalk(next, input)
+  }
+  return next
+}
