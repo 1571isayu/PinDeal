@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RideView } from './ride'
-import { cancelNotice, countdownCopy, isTaxiOnTheWay, rideProgress, rideStatusCopy } from './rideCopy'
+import { cancelNotice, countdownCopy, isTaxiOnTheWay, minutesUntil, rideProgress, rideStatusCopy } from './rideCopy'
 
 const T = Date.parse('2026-12-05T06:00:00.000Z')
 const at = (ms: number) => new Date(T + ms).toISOString()
@@ -84,5 +84,14 @@ describe('isTaxiOnTheWay / rideProgress', () => {
     expect(rideProgress(ride({ ...base, status: 'arrived' }), T + 300_000)).toBe(0)
     expect(rideProgress(ride({ ...base, status: 'on_board' }), T + 300_000)).toBeCloseTo(0.5)
     expect(rideProgress(ride({ ...base, status: 'done' }), T + 900_000)).toBe(1)
+  })
+})
+
+describe('demo 團顯示真實分鐘數', () => {
+  it('時間快 10 倍時，剩 1.2 分鐘顯示成 12 分鐘', () => {
+    const pickupAt = new Date(T + 72_000).toISOString()
+    expect(minutesUntil(pickupAt, T)).toBe(2)
+    expect(minutesUntil(pickupAt, T, 0.1)).toBe(12)
+    expect(rideStatusCopy(ride({ status: 'dispatched', pickupAt, timeScale: 0.1 }), T, 'zh')).toContain('12 分鐘後到你的上車點')
   })
 })

@@ -9,9 +9,12 @@ export function countdownCopy(untilIso: string | null, nowMs: number): string {
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 }
 
-export function minutesUntil(iso: string | null, nowMs: number): number {
+// 還剩幾分鐘。scale 是模擬時間的倍數：demo 團時間快 10 倍（0.1），
+// 畫面顯示真實的分鐘數（例如第二站約 12 分鐘），只是倒數跑得比較快。
+export function minutesUntil(iso: string | null, nowMs: number, scale = 1): number {
   if (!iso) return 0
-  return Math.max(0, Math.ceil((Date.parse(iso) - nowMs) / 60_000))
+  const realMs = (Date.parse(iso) - nowMs) / (scale > 0 ? scale : 1)
+  return Math.max(0, Math.ceil(realMs / 60_000))
 }
 
 // 取消按鈕下面的提示：現在取消要不要錢。
@@ -50,8 +53,8 @@ export function rideStatusCopy(ride: RideView, nowMs: number, lang: Lang = 'en')
           )
     case 'dispatched':
       return tr(
-        `Your taxi arrives at your pickup in ${minutesUntil(ride.pickupAt, nowMs)} min.`,
-        `計程車 ${minutesUntil(ride.pickupAt, nowMs)} 分鐘後到你的上車點。`,
+        `Your taxi arrives at your pickup in ${minutesUntil(ride.pickupAt, nowMs, ride.timeScale)} min.`,
+        `計程車 ${minutesUntil(ride.pickupAt, nowMs, ride.timeScale)} 分鐘後到你的上車點。`,
       )
     case 'arrived':
       return tr(
@@ -60,8 +63,8 @@ export function rideStatusCopy(ride: RideView, nowMs: number, lang: Lang = 'en')
       )
     case 'on_board':
       return tr(
-        `On board. Drop-off in ${minutesUntil(ride.dropoffAt, nowMs)} min.`,
-        `已上車，${minutesUntil(ride.dropoffAt, nowMs)} 分鐘後下車。`,
+        `On board. Drop-off in ${minutesUntil(ride.dropoffAt, nowMs, ride.timeScale)} min.`,
+        `已上車，${minutesUntil(ride.dropoffAt, nowMs, ride.timeScale)} 分鐘後下車。`,
       )
     case 'done':
       return tr(

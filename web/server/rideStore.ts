@@ -372,6 +372,7 @@ function viewOfRide(store: MatchStore, ride: RideRow, record: MatchRecord | null
     dropoffAt: dropoff != null ? iso(dropoff) : null,
     taxi: car?.taxi ?? null,
     waitingFor,
+    timeScale: car?.scale ?? 1,
   }
 }
 

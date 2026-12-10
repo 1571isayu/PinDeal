@@ -69,6 +69,8 @@ export type RideView = {
   taxi: Taxi | null
   // 同一台車還有幾個人沒確認（不含自己）。
   waitingFor: number
+  // 模擬時間的倍數：demo 團是 0.1（車子開過來、開到下車點都快 10 倍）。沒有時當 1。
+  timeScale?: number
 }
 
 export function payableFare(lockedFare: number | null, currentFare: number): number {

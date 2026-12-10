@@ -31,7 +31,7 @@ export function TrackScreen() {
   const fare = ride?.charged ?? ride?.payable ?? trackFare(match, username, soloFareFromDemand(you))
   const [busy, setBusy] = useState(false)
   const t = rideProgress(ride, nowMs)
-  const eta = minutesUntil(ride?.pickupAt ?? null, nowMs)
+  const eta = minutesUntil(ride?.pickupAt ?? null, nowMs, ride?.timeScale)
   const finished = ride?.status === 'done' || ride?.status === 'cancelled' || ride?.status === 'no_show'
   const { origin, destination } = placesOf(you)
   // 每秒輪詢會拿到新的團檔；上下車點沒變時沿用同一個 booking，路線才不會一直重畫。
