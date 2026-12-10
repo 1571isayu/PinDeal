@@ -11,7 +11,6 @@
 - [使用](#使用)
 - [文件](#文件)
 - [技術](#技術)
-- [維護者](#維護者)
 - [授權](#授權)
 
 ## 背景
@@ -114,10 +113,6 @@ npm run build   # 型別檢查 + 打包
 ## 技術
 
 React 19、TypeScript、Vite、Leaflet（OpenStreetMap 地圖）、Node `http` server、SQLite（better-sqlite3）、Vitest、oxlint。
-
-## 維護者
-
-梅竹黑客松 PinDeal 團隊。問題與建議請開 [GitHub Issue](https://github.com/1571isayu/PinDeal/issues)。
 
 ## 授權
 
