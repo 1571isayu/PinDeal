@@ -50,12 +50,18 @@ cd PinDeal/web
 npm install
 ```
 
-API key 都是可選的，沒有 key 時用本機地點搜尋、模擬路線和本地規則。需要的話複製 `web/.env.example` 成 `web/.env` 再填入，不要 commit 進 git：
+API key 都是可選的。沒有 key 也能完整跑起來：地點用本機搜尋、路線用模擬、需求用本地規則。
 
-| 變數 | 用途 |
-|---|---|
-| `VITE_GOOGLE_MAPS_API_KEY` | 地點搜尋與開車路線 |
-| `OPENROUTER_API_KEY` | 潤飾 Agent 對話（不決定配對結果） |
+需要 key 時，把 `web/.env.example` 複製成 `web/.env`，在自己電腦上填入：
+
+| 變數 | 用途 | 會不會被別人看到 |
+|---|---|---|
+| `VITE_GOOGLE_MAPS_API_KEY` | 地點搜尋與開車路線 | **會**：它會打包進網頁，打開網頁的人都看得到，所以一定要在 Google Cloud 設定使用限制 |
+| `OPENROUTER_API_KEY` | 潤飾 Agent 對話（不決定配對結果） | 不會：只在 server 上使用，不會送到瀏覽器 |
+
+- `.env` 已經寫在 `.gitignore` 裡，不會被 commit 進 git；不要把 key 寫進程式碼、文件或截圖
+- Google Maps key 請在 Google Cloud Console 限制只能從自己的網址使用、只開需要的 API，並設定每日用量上限
+- OpenRouter 建議用免費模型或設定花費上限，key 外流時到後台刪掉、重新產生
 
 ## 使用
 
