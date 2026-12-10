@@ -143,13 +143,13 @@ describe('hsinchu corridor fares', () => {
     expect(record.status).toBe('settled')
     expect(yuR?.outcome).toBe('share')
     expect(isaR?.outcome).toBe('share')
-    // 門較遠，走廊計畫的步行較長。v2 的 comfort pitch 可以再少走 1 分。
+    // 門較遠，走廊計畫的步行較長。
     expect(yuR?.v1.walkMin).toBeGreaterThanOrEqual(5)
     expect(isaR?.v1.walkMin).toBeGreaterThanOrEqual(5)
     expect(yuR?.v1.soloFare).toBe(125)
     expect(isaR?.v1.soloFare).toBe(125)
-    // 兩人獨乘價相同，整趟共乘跳表平分。
-    expect(yuR?.finalFare).toBe(isaR?.finalFare)
+    // 兩人獨乘價相同，v1 整趟共乘跳表平分；採用的版本付的加起來等於整趟車資。
+    expect(yuR?.v1.fare).toBe(isaR?.v1.fare)
     expect((yuR?.finalFare ?? 0) + (isaR?.finalFare ?? 0)).toBe(record.trip?.meter)
     expect(yuR?.finalFare).toBeLessThan(yuR?.v1.soloFare ?? 0)
     expect(isaR?.finalFare).toBeLessThan(isaR?.v1.soloFare ?? 0)

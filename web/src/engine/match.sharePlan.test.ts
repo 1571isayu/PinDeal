@@ -36,22 +36,22 @@ function inputsOf(seeds: MatchSeed[]) {
 }
 
 describe('runMatch sharePlan', () => {
-  it('兩人共乘且未踢人時，sharePlan 步行等於 v1 與 finalWalkMin', () => {
+  it('v1 的步行等於原本的走廊計畫；sharePlan 是採用版本的路線，finalWalkMin 跟著它', () => {
     const seeds = [seedFrom('A'), seedFrom('B')]
     const record = runMatch(seeds)
     const planned = planShareRoute(inputsOf(seeds))
     expect(record.status).toBe('settled')
-    expect(record.adopted).toBe('v1')
     expect(record.sharePlan).not.toBeNull()
     expect(planned).not.toBeNull()
+    // v2 只改停靠站，不改走廊方向。
     expect(record.sharePlan?.spineA).toEqual(planned?.spineA)
     expect(record.sharePlan?.spineB).toEqual(planned?.spineB)
     for (const rider of record.riders) {
       const snap = record.sharePlan?.byRider[rider.riderId]
-      const plannedSnap = planned?.byRider[rider.riderId]
-      expect(snap?.walkMin).toBe(plannedSnap?.walkMin)
-      expect(rider.v1.walkMin).toBe(snap?.walkMin)
-      expect(rider.finalWalkMin).toBe(rider.v1.walkMin)
+      expect(rider.v1.walkMin).toBe(planned?.byRider[rider.riderId]?.walkMin)
+      expect(rider.finalWalkMin).toBe(snap?.walkMin)
+      const adopted = record.adopted === 'v2' ? rider.v2 : rider.v1
+      expect(rider.finalWalkMin).toBe(adopted.walkMin)
     }
   })
 
@@ -76,11 +76,11 @@ describe('runMatch sharePlan', () => {
     expect(record.riders.every((rider) => rider.outcome === 'solo')).toBe(true)
   })
 
-  it('pitch 不採用而沒有人被踢時，sharePlan 與 finalWalkMin 來自原三人計畫', () => {
+  it('有 pitch 不採用、採用 v2 而沒有人被踢時，sharePlan 是 v2 的路線，finalWalkMin 跟著它', () => {
     const seeds = [
-      seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
-      seedFrom('B', { maxWalkMin: 3, maxDetourMin: 18, priority: 'price' }),
-      seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
+      seedFrom('A', { maxDetourMin: 2, priority: 'time' }),
+      seedFrom('B', { maxDetourMin: 1, priority: 'walk' }),
+      seedFrom('C', { priority: 'walk' }),
     ]
     const record = runMatch(seeds)
     const originalPlan = planShareRoute(inputsOf(seeds))
@@ -90,8 +90,10 @@ describe('runMatch sharePlan', () => {
     expect(originalPlan).not.toBeNull()
     expect(record.sharePlan?.spineA).toEqual(originalPlan?.spineA)
     expect(record.sharePlan?.spineB).toEqual(originalPlan?.spineB)
-    expect(record.sharePlan?.byRider.B).toBeDefined()
-    const lin = record.riders.find((rider) => rider.riderId === 'B')
-    expect(lin?.finalWalkMin).toBe(originalPlan?.byRider.B?.walkMin)
+    expect(record.riders.find((rider) => rider.riderId === 'B')?.pitchHeld).toBe(true)
+    for (const rider of record.riders) {
+      expect(rider.finalWalkMin).toBe(record.sharePlan?.byRider[rider.riderId]?.walkMin)
+      expect(rider.finalWalkMin).toBe(rider.v2.walkMin)
+    }
   })
 })

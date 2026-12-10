@@ -68,7 +68,7 @@ describe('runMatch：沒有要求的人不提出 pitch', () => {
     }
   })
 
-  it('只有一人有要求時，只有他的 pitch，其他人保持 v1 條件', () => {
+  it('只有一人有要求時，只有他的 pitch；途中的人可能幫忙多走一點，換少付車資', () => {
     const record = runMatch([seedFrom('A', { ...SILENT, extraPay: true }), seedFrom('B', SILENT), seedFrom('C', SILENT)])
     const yu = record.riders.find((rider) => rider.riderId === 'A')!
     const others = record.riders.filter((rider) => rider.riderId !== 'A')
@@ -77,14 +77,10 @@ describe('runMatch：沒有要求的人不提出 pitch', () => {
     expect(yu.v2.fare).toBeGreaterThan(yu.v1.fare)
     for (const rider of others) {
       expect(rider.pitch).toBeNull()
-      expect(rider.v2.walkMin).toBe(rider.v1.walkMin)
-      expect(rider.v2.rideMin).toBe(rider.v1.rideMin)
-      // Yu 多付的錢依比例分回，其他人少付。
+      // 不超過自己的走路上限；Yu 多付的錢補給其他人，其他人少付。
+      expect(rider.v2.walkMin).toBeLessThanOrEqual(rider.routePage.maxWalkMin)
       expect(rider.v2.fare).toBeLessThan(rider.v1.fare)
     }
-    const v2Sum = record.riders.reduce((acc, rider) => acc + rider.v2.fare, 0)
-    const v1Sum = record.riders.reduce((acc, rider) => acc + rider.v1.fare, 0)
-    expect(v2Sum).toBe(v1Sum)
   })
 
   it('評審頁把沒有要求的人寫成 no request', () => {

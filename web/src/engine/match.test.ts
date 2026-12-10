@@ -182,16 +182,15 @@ describe('runMatch', () => {
 
   it('多數採用 v2 時，會讓人撞牆的 pitch 不採用，沒有人被踢', () => {
     const record = runMatch([
-      seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
-      seedFrom('B', { maxWalkMin: 3, maxDetourMin: 18, priority: 'price' }),
-      seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
+      seedFrom('A', { maxDetourMin: 2, priority: 'time' }),
+      seedFrom('B', { maxDetourMin: 1, priority: 'walk' }),
+      seedFrom('C', { priority: 'walk' }),
     ])
     const lin = record.riders.find((rider) => rider.username === 'Lin')
     expect(record.adopted).toBe('v2')
     expect(record.status).toBe('settled')
-    // Lin 的 pitch 要多走 2 分，超過 maxWalkMin 3（v1 已經走 3 分），所以仲裁不採用。
+    // Lin 要少走路：車子到門口接會多停一站，讓 Lin 自己多坐超過 1 分鐘的上限，所以仲裁不採用。
     expect(lin?.pitchHeld).toBe(true)
-    expect(lin?.v2.walkMin).toBe(lin?.v1.walkMin)
     expect(record.riders.every((rider) => !rider.kicked)).toBe(true)
     expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
     const sharedMeter = record.riders.reduce((acc, rider) => acc + rider.finalFare, 0)
@@ -213,5 +212,25 @@ describe('runMatch', () => {
     expect(record.riders.filter((rider) => rider.scoreV2 > rider.scoreV1).length >= 3).toBe(
       record.adopted === 'v2',
     )
+  })
+})
+
+describe('scoreOffer 依「我最在意」加權', () => {
+  const offer = { walkMin: 4, rideMin: 20, fare: 100, soloFare: 200, soloRideMin: 20, accessible: true, luggageOk: true }
+  const walls = { maxWalkMin: 8, maxDetourMin: 10, accessibility: false, luggageCount: 0 }
+  it('沒有特別：三項一樣重', () => {
+    // 省錢 0.5、時間餘裕 1、走路餘裕 0.5。
+    expect(scoreOffer(offer, walls)).toBeCloseTo((0.5 + 1 + 0.5) / 3)
+  })
+  it('最在意的那一項權重 2（準時看走路＋坐車，兩項都是 2）', () => {
+    expect(scoreOffer(offer, walls, 'price')).toBeCloseTo((0.5 * 2 + 1 + 0.5) / 4)
+    expect(scoreOffer(offer, walls, 'time')).toBeCloseTo((0.5 + 1 * 2 + 0.5 * 2) / 5)
+    expect(scoreOffer(offer, walls, 'direct')).toBeCloseTo((0.5 + 1 * 2 + 0.5) / 4)
+    expect(scoreOffer(offer, walls, 'walk')).toBeCloseTo((0.5 + 1 + 0.5 * 2) / 4)
+  })
+  it('同樣兩個方案，沒有特別的人選少走路的，最在意便宜的人改選便宜的', () => {
+    const cheaper = { ...offer, fare: 76, walkMin: 5 }
+    expect(scoreOffer(cheaper, walls)).toBeLessThan(scoreOffer(offer, walls))
+    expect(scoreOffer(cheaper, walls, 'price')).toBeGreaterThan(scoreOffer(offer, walls, 'price'))
   })
 })

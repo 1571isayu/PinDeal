@@ -58,6 +58,7 @@ export function ownTheater(record: MatchRecord, username: Username, lang: Lang =
     {
       username: me.username,
       pitch: me.pitch,
+      pitchUnused: me.pitchUnused ?? false,
       outcome: me.outcome,
       finalWalkMin: me.finalWalkMin,
       finalRideMin: me.finalRideMin,

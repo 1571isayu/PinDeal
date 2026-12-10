@@ -80,6 +80,9 @@ describe('沒出現', () => {
     dispatchAll()
     const pickup = Date.parse(rideViewFor(store, 'Yu', DISPATCHED)!.pickupAt!)
     expect(rideViewFor(store, 'Yu', pickup + 1000)?.status).toBe('arrived')
+    // Lin 可能跟 Yu 在同一個集合點上車：Lin 車到了就上車。
+    const linPickup = Date.parse(rideViewFor(store, 'Lin', DISPATCHED)!.pickupAt!)
+    if (linPickup <= pickup + 3 * MIN) boardRide(store, 'Lin', linPickup + 1000)
     const view = rideViewFor(store, 'Yu', pickup + 3 * MIN + 1)
     expect(view?.status).toBe('no_show')
     expect(view?.fee).toBe(40)

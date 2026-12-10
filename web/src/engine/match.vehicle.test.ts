@@ -72,6 +72,8 @@ describe('runMatch 車子條件', () => {
   it('車資不因車種改變：無障礙計程車與一般計程車同價', () => {
     const plain = runMatch([seedFrom('A'), seedFrom('B'), seedFrom('D')])
     const wheel = runMatch([seedFrom('A', { accessibility: true }), seedFrom('B'), seedFrom('D')])
-    expect(wheel.trip?.meter).toBe(plain.trip?.meter)
+    // 比 v1（同一條路線）的整趟車資；v2 可能改路線。
+    const v1Meter = (record: typeof plain) => record.riders.reduce((acc, rider) => acc + rider.v1.fare, 0)
+    expect(v1Meter(wheel)).toBe(v1Meter(plain))
   })
 })

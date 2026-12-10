@@ -277,11 +277,23 @@ function signed(delta: number): string {
 }
 
 // v2 不可讓任何人撞牆。會撞牆的 pitch 不採用。
+// v2 會真的改路線；在這一團改不動路線的要求寫「做不到」。
 function heldCopy(riders: MatchRider[], lang: Lang): string {
   const held = riders.filter((rider) => rider.pitchHeld)
-  if (held.length === 0) return pick(lang, 'Every pitch keeps all walls.', '每個要求都沒有讓人超出條件。')
-  const names = held.map((rider) => agentName(rider.riderId, lang)).join(' · ')
-  return pick(lang, `Pitch held (would break a wall): ${names}.`, `暫不採用（會讓人超出條件）：${names}。`)
+  const unused = riders.filter((rider) => rider.pitchUnused)
+  const parts: string[] = []
+  if (held.length === 0) parts.push(pick(lang, 'Every pitch keeps all walls.', '每個要求都沒有讓人超出條件。'))
+  else {
+    const names = held.map((rider) => agentName(rider.riderId, lang)).join(' · ')
+    parts.push(pick(lang, `Pitch held (would break a wall): ${names}.`, `暫不採用（會讓人超出條件）：${names}。`))
+  }
+  if (unused.length > 0) {
+    const names = unused.map((rider) => agentName(rider.riderId, lang)).join(' · ')
+    parts.push(
+      pick(lang, `No route change possible for: ${names}.`, `路線改不動、這次做不到：${names}。`),
+    )
+  }
+  return parts.join(' ')
 }
 
 function kickCopy(kicked: MatchRider[], lang: Lang): string {

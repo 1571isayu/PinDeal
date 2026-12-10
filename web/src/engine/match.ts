@@ -1,4 +1,4 @@
-import type { DemoUsername, RiderDemand, RiderId, StructuredDemand, Username } from '../types.ts'
+import type { DemoUsername, Priority, RiderDemand, RiderId, StructuredDemand, Username } from '../types.ts'
 import type { HoldMode } from './hold.ts'
 import { parseDemand } from './parse.ts'
 import type { MatchJoinBody, RoutePageSnapshot } from './routePage.ts'
@@ -7,6 +7,7 @@ import { sharedTrip } from './sharedTrip.ts'
 import { soloMeter } from './taxiTariff.ts'
 import { fitVehicle, vehicleFor, type VehicleId, type VehicleNeed } from './vehicle.ts'
 import { buildTheater } from './theater.ts'
+import { applyPlanPitch, type PitchResult, type PlanPitch } from './v2Plan.ts'
 
 export type { Username }
 
@@ -44,6 +45,8 @@ export type MatchRider = {
   pitch: Pitch | null
   // true：此 pitch 會讓某人撞牆，仲裁沒有採用。
   pitchHeld: boolean
+  // true：此 pitch 在這一團做不到（例如已經在門口上車、附近沒有別的站可以走過去），沒有改任何東西。
+  pitchUnused?: boolean
   // 此欄只給該名乘客讀。其他乘客的畫面不得讀。
   theater: string[]
   kicked: boolean
@@ -111,7 +114,6 @@ export const USERNAME_TO_RIDER: Record<DemoUsername, RiderId> = {
 }
 
 const FARE_NUDGE = 8
-const WALK_GIVE_MIN = 2
 
 // 團內代號依加入順序：第 1 人 A，第 2 人 B，以此類推。
 export const RIDER_LETTERS: RiderId[] = ['A', 'B', 'C', 'D']
@@ -165,7 +167,10 @@ export function hitsWall(offer: OfferSlice, walls: WallInput): boolean {
   return false
 }
 
-export function scoreOffer(offer: OfferSlice, walls: WallInput): number {
+// 代理人替本人打分數：省錢、時間餘裕、走路餘裕三項加權平均。
+// 「我最在意」的那一項權重 2，其他 1；沒有特別時三項一樣重。
+// 準時看的是抵達時間（走路＋坐車），所以時間與走路兩項權重都是 2；少繞路只看坐車時間。
+export function scoreOffer(offer: OfferSlice, walls: WallInput, priority: Priority | null = null): number {
   if (hitsWall(offer, walls)) return 0
   const money = unitRatio(offer.soloFare - offer.fare, offer.soloFare)
   const timeSlack = unitRatio(
@@ -173,7 +178,12 @@ export function scoreOffer(offer: OfferSlice, walls: WallInput): number {
     walls.maxDetourMin,
   )
   const walkSlack = unitRatio(walls.maxWalkMin - offer.walkMin, walls.maxWalkMin)
-  return (money + timeSlack + walkSlack) / 3
+  const weightMoney = priority === 'price' ? 2 : 1
+  const weightTime = priority === 'time' || priority === 'direct' ? 2 : 1
+  const weightWalk = priority === 'walk' || priority === 'time' ? 2 : 1
+  return (
+    (money * weightMoney + timeSlack * weightTime + walkSlack * weightWalk) / (weightMoney + weightTime + weightWalk)
+  )
 }
 
 export function majorityNeeded(riderCount: number): number {
@@ -268,13 +278,21 @@ export function runMatch(seeds: MatchSeed[], atMs: number = Date.now()): MatchRe
     }
   }
 
-  const scored = scoreBothVersions(assignV2(fitted.v1))
+  const v2 = assignV2(fitted.v1, plan, atMs)
+  const scored = scoreBothVersions(v2.riders)
   const adopted = adoptVersion(
     scored.map((rider) => rider.scoreV1),
     scored.map((rider) => rider.scoreV2),
   )
   const opened = scored.map((rider) => applyAdopted(rider, adopted))
-  const negotiated = silentRecompute(opened, plan, atMs, summaryOf(sharedTrip(fitted.v1, plan, atMs), fitted.v1))
+  // 採用 v2 時，路線與集合點也換成 v2 的（v2 真的改了停靠站）。
+  const adoptedPlan = adopted === 'v2' ? v2.plan : plan
+  const negotiated = silentRecompute(
+    opened,
+    adoptedPlan,
+    atMs,
+    summaryOf(sharedTrip(fitted.v1, adoptedPlan, atMs), fitted.v1),
+  )
   // 依原本的加入順序放回 v1 就撞牆、沒參加協商的人。
   const recomputed = {
     ...negotiated,
@@ -526,55 +544,134 @@ function assignV1(riders: MatchRider[], plan: ShareRoutePlan, atMs: number): Mat
   })
 }
 
-function assignV2(riders: MatchRider[]): MatchRider[] {
-  const { slices, held } = v2WithinWalls(
-    riders.map((rider) => rider.v1),
-    riders.map((rider) => rider.pitch),
-    riders.map((rider) => wallsOf(rider.routePage)),
+// 「我最在意」對應的路線改法（見 v2Plan.ts）與車資方向：
+// 少走路 → 到門口接（多付）；便宜 → 走到別人的站（少付）；少繞路 → 請途中的人走到別人的站（多付）；
+// 準時 → 到門口接或請途中的人合併站，選讓此人「走路＋坐車」最少的那個（多付）。
+function planPitchOf(pitch: Pitch): { kinds: PlanPitch[]; fareSign: 1 | -1 } {
+  switch (pitch.axis) {
+    case 'walk':
+      return { kinds: ['door'], fareSign: 1 }
+    case 'fare':
+      return { kinds: ['merge'], fareSign: -1 }
+    case 'ride':
+      return { kinds: ['clear'], fareSign: 1 }
+    case 'ontime':
+      return { kinds: ['door', 'clear'], fareSign: 1 }
+    default: {
+      const _exhaustive: never = pitch.axis
+      return _exhaustive
+    }
+  }
+}
+
+// 幾種改法裡，選讓此人「走路＋坐車」最少、而且比原本少的那個。都沒有變少時回 null。
+function bestPlanPitch(
+  riders: MatchRider[],
+  plan: ShareRoutePlan,
+  inputs: ReturnType<typeof shareInputsOf>,
+  owner: RiderId,
+  kinds: PlanPitch[],
+  atMs: number,
+): PitchResult | null {
+  const costOf = (candidate: ShareRoutePlan) =>
+    (candidate.byRider[owner]?.walkMin ?? 0) + (sharedTrip(riders, candidate, atMs).rideMinByRider[owner] ?? 0)
+  const results = kinds.map((kind) => applyPlanPitch(plan, inputs, owner, kind)).filter((result) => result.changed)
+  if (kinds.length === 1) return results[0] ?? null
+  const before = costOf(plan)
+  let best: PitchResult | null = null
+  let bestCost = before
+  for (const result of results) {
+    const cost = costOf(result.plan)
+    if (cost < bestCost) {
+      best = result
+      bestCost = cost
+    }
+  }
+  return best
+}
+
+type V2Draft = {
+  plan: ShareRoutePlan
+  slices: OfferSlice[]
+  // 每個 pitch 有沒有真的改到路線。
+  changed: boolean[]
+}
+
+// 依目前沒被擋下的 pitch，照加入順序一個一個改路線，再用新路線重算一趟車。
+// 車資：新的一趟跳表照獨乘價比例分，再加上 pitch 的車資移轉（總和為 0）：
+// 提出要求的人 ±FARE_NUDGE；對方是幫忙多走路的人（準時／少繞路），否則是其他所有人，照 v1 車資比例分。
+function draftV2(riders: MatchRider[], v1Plan: ShareRoutePlan, held: boolean[], atMs: number): V2Draft {
+  const inputs = shareInputsOf(riders)
+  let plan = v1Plan
+  const changed = riders.map(() => false)
+  const transfers = riders.map(() => 0)
+  riders.forEach((rider, index) => {
+    if (held[index] || !rider.pitch) return
+    const { kinds, fareSign } = planPitchOf(rider.pitch)
+    const result = bestPlanPitch(riders, plan, inputs, rider.riderId, kinds, atMs)
+    if (!result) return
+    plan = result.plan
+    changed[index] = true
+    transfers[index] = (transfers[index] ?? 0) + fareSign * FARE_NUDGE
+    const others = riders
+      .map((other, otherIndex) => ({ other, otherIndex }))
+      .filter(({ other, otherIndex }) =>
+        otherIndex !== index && (result.helpers.length === 0 || result.helpers.includes(other.riderId)),
+      )
+    const shares = splitByWeight(
+      -fareSign * FARE_NUDGE,
+      others.map(({ other }) => other.v1.fare),
+    )
+    others.forEach(({ otherIndex }, k) => {
+      transfers[otherIndex] = (transfers[otherIndex] ?? 0) + (shares[k] ?? 0)
+    })
+  })
+  if (!changed.some(Boolean)) return { plan: v1Plan, slices: riders.map((rider) => ({ ...rider.v1 })), changed }
+  const trip = sharedTrip(riders, plan, atMs)
+  const fares = splitBySolo(
+    riders.map((rider) => rider.v1.soloFare),
+    trip.meter,
   )
-  return riders.map((rider, index) => ({
-    ...rider,
-    v2: slices[index] ?? rider.v1,
-    pitchHeld: held[index] ?? true,
+  const slices = riders.map((rider, index) => ({
+    ...rider.v1,
+    walkMin: plan.byRider[rider.riderId]?.walkMin ?? rider.v1.walkMin,
+    rideMin: trip.rideMinByRider[rider.riderId] ?? rider.v1.rideMin,
+    fare: (fares[index] ?? rider.v1.fare) + (transfers[index] ?? 0),
   }))
+  return { plan, slices, changed }
 }
 
 // v2 不可讓任何人撞牆。
 // 先套用全部 pitch。有人撞牆時，仲裁不採用一份 pitch，然後重算。
-// 撞牆的人自己的 pitch 先不採用。他沒有 pitch 或 pitch 已不採用時，不採用另一份會動車資的 pitch。
+// 撞牆的人自己的 pitch 有改到路線時先不採用它；否則不採用最後一份有改到路線的 pitch。
 // 全部不採用時 v2 等於 v1。
-export function v2WithinWalls(
-  v1: OfferSlice[],
-  pitches: (Pitch | null)[],
-  walls: WallInput[],
-): { slices: OfferSlice[]; held: boolean[] } {
-  const totalMeter = v1.reduce((acc, slice) => acc + slice.fare, 0)
-  const held = v1.map(() => false)
-  for (let pass = 0; pass <= v1.length; pass += 1) {
-    const slices = draftV2(v1, pitches, held, totalMeter)
-    const bad = slices.findIndex((slice, index) => {
-      const wall = walls[index]
-      return wall != null && hitsWall(slice, wall)
-    })
-    if (bad === -1) return { slices, held }
-    const ownPitchActive = pitches[bad] != null && !held[bad]
-    const target = ownPitchActive ? bad : firstFareMover(pitches, held)
-    if (target === -1) break
+function assignV2(
+  riders: MatchRider[],
+  v1Plan: ShareRoutePlan,
+  atMs: number,
+): { riders: MatchRider[]; plan: ShareRoutePlan } {
+  const held = riders.map(() => false)
+  let draft = draftV2(riders, v1Plan, held, atMs)
+  for (let pass = 0; pass <= riders.length; pass += 1) {
+    const bad = draft.slices.findIndex((slice, index) => hitsWall(slice, wallsOf(riders[index]!.routePage)))
+    if (bad === -1) break
+    const target = draft.changed[bad] ? bad : draft.changed.lastIndexOf(true)
+    if (target === -1) {
+      draft = { plan: v1Plan, slices: riders.map((rider) => ({ ...rider.v1 })), changed: riders.map(() => false) }
+      break
+    }
     held[target] = true
+    draft = draftV2(riders, v1Plan, held, atMs)
   }
-  return { slices: v1.map((slice) => ({ ...slice })), held: pitches.map((pitch) => pitch != null) }
-}
-
-function draftV2(v1: OfferSlice[], pitches: (Pitch | null)[], held: boolean[], totalMeter: number): OfferSlice[] {
-  const slices = v1.map((slice, index) => {
-    const pitch = pitches[index]
-    if (held[index] || !pitch) return { ...slice }
-    return applyPitch(slice, pitch)
-  })
-  // 車資總和必須等於 totalMeter。差額依 v1 車資比例分給全部乘客，不只給最後一人。
-  const diff = totalMeter - slices.reduce((acc, slice) => acc + slice.fare, 0)
-  const shares = splitByWeight(diff, v1.map((slice) => slice.fare))
-  return slices.map((slice, index) => ({ ...slice, fare: slice.fare + (shares[index] ?? 0) }))
+  return {
+    plan: draft.plan,
+    riders: riders.map((rider, index) => ({
+      ...rider,
+      v2: draft.slices[index] ?? rider.v1,
+      pitchHeld: held[index] ?? false,
+      pitchUnused: rider.pitch != null && !held[index] && !draft.changed[index],
+    })),
+  }
 }
 
 // 依 weight 比例把 amount 分成整數。總和一定等於 amount。
@@ -604,55 +701,13 @@ export function splitByWeight(amount: number, weights: number[]): number[] {
   return shares
 }
 
-function firstFareMover(pitches: (Pitch | null)[], held: boolean[]): number {
-  return pitches.findIndex(
-    (pitch, index) => pitch != null && !held[index] && (pitch.axis === 'fare' || pitch.give === 'fare'),
-  )
-}
-
-function applyPitch(slice: OfferSlice, pitch: Pitch): OfferSlice {
-  return applyGive(nudgeAxis(slice, pitch.axis), pitch.give)
-}
-
-function nudgeAxis(slice: OfferSlice, axis: SurplusAxis): OfferSlice {
-  switch (axis) {
-    case 'fare':
-      return { ...slice, fare: Math.max(0, slice.fare - FARE_NUDGE) }
-    case 'walk':
-      return { ...slice, walkMin: Math.max(0, slice.walkMin - 1) }
-    case 'ride':
-    case 'ontime':
-      return { ...slice, rideMin: Math.max(1, slice.rideMin - 1) }
-    default: {
-      const _exhaustive: never = axis
-      return _exhaustive
-    }
-  }
-}
-
-function applyGive(slice: OfferSlice, give: SurplusAxis): OfferSlice {
-  switch (give) {
-    case 'fare':
-      return { ...slice, fare: slice.fare + FARE_NUDGE }
-    case 'walk':
-      return { ...slice, walkMin: slice.walkMin + WALK_GIVE_MIN }
-    case 'ride':
-    case 'ontime':
-      return { ...slice, rideMin: slice.rideMin + 1 }
-    default: {
-      const _exhaustive: never = give
-      return _exhaustive
-    }
-  }
-}
-
 function scoreBothVersions(riders: MatchRider[]): MatchRider[] {
   return riders.map((rider) => {
     const walls = wallsOf(rider.routePage)
     return {
       ...rider,
-      scoreV1: scoreOffer(rider.v1, walls),
-      scoreV2: scoreOffer(rider.v2, walls),
+      scoreV1: scoreOffer(rider.v1, walls, rider.structured.priority ?? null),
+      scoreV2: scoreOffer(rider.v2, walls, rider.structured.priority ?? null),
     }
   })
 }
@@ -724,6 +779,7 @@ function withTheater(rider: MatchRider): MatchRider {
     theater: buildTheater({
       username: rider.username,
       pitch: rider.pitch,
+      pitchUnused: rider.pitchUnused ?? false,
       outcome: rider.outcome,
       finalWalkMin: rider.finalWalkMin,
       finalRideMin: rider.finalRideMin,

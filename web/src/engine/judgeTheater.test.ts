@@ -208,9 +208,9 @@ describe('judgeThread settled', () => {
 
   it('不採用的 pitch 寫 Agent 字母，沒有牆踢，多數文案用原團人數', () => {
     const record = runMatch([
-      seedFrom('A', { maxDetourMin: 5, priority: 'time' }),
-      seedFrom('B', { maxWalkMin: 3, maxDetourMin: 18, priority: 'price' }),
-      seedFrom('C', { maxWalkMin: 6, maxDetourMin: 15, priority: 'walk' }),
+      seedFrom('A', { maxDetourMin: 2, priority: 'time' }),
+      seedFrom('B', { maxDetourMin: 1, priority: 'walk' }),
+      seedFrom('C', { priority: 'walk' }),
     ])
     expect(record.status).toBe('settled')
     expect(record.adopted).toBe('v2')
