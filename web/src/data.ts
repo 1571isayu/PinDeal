@@ -122,7 +122,7 @@ export const PLACES: Record<string, Place> = {
     lat: 25.0423,
     lng: 121.5075,
   },
-  // 去機場的 demo：住在台北、新北不同地方的人一起搭車去桃園機場（約 30–40 公里），車子到每個人門口接。
+  // 去機場的 demo：Yu 與 Lin 住得近，走到同一個集合點上車；Isa 住在西門町，車子到門口接；一起去桃園機場。
   tpeT1: {
     id: 'tpeT1',
     name: '桃園機場第一航廈',
@@ -198,7 +198,7 @@ export const POSTER_RIDERS: Record<RiderId, RiderDemand> = {
     title: 'Mr.',
     rawText:
       '',
-    origin: PLACES.taipeiStation,
+    origin: PLACES.ntueKids,
     destination: PLACES.tpeT2,
     latestArrival: '08:00',
     maxWaitMin: 15,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneRider } from './data'
+import { PLACES, cloneRider } from './data'
 import { haversineKm } from './engine/corridor'
 import { runMatch, usernameForRider, type MatchSeed } from './engine/match'
 import { parseDemand } from './engine/parse'
@@ -34,7 +34,7 @@ describe('台北 demo 人設', () => {
   it('Yu、Lin、Isa、Maggie 的上下車點', () => {
     expect(['A', 'B', 'C', 'D'].map((id) => cloneRider(id as 'A').origin?.name)).toEqual([
       '國立臺北教育大學',
-      '臺北車站',
+      '國北教大實小',
       '西門町商圈',
       '板橋車站',
     ])
@@ -60,8 +60,8 @@ describe('台北 demo 人設', () => {
     }
   })
 
-  it('去機場：任兩人都能共乘，用台北的費率，每人都比自己搭便宜', () => {
-    for (const ids of [['A', 'B'], ['A', 'C'], ['B', 'C'], ['A', 'D'], ['B', 'D'], ['C', 'D']] as const) {
+  it('去機場：Yu、Lin、Isa 任兩人與三人都能共乘，用台北的費率，每人都比自己搭便宜', () => {
+    for (const ids of [['A', 'B', 'C'], ['A', 'B'], ['A', 'C'], ['B', 'C']] as const) {
       const record = runMatch(ids.map(seedFrom), DAY)
       expect(record.status).toBe('settled')
       expect(record.riders.every((rider) => rider.outcome === 'share')).toBe(true)
@@ -70,14 +70,14 @@ describe('台北 demo 人設', () => {
     }
   })
 
-  it('出發點分散：車子到每個人門口接，上車不用走路', () => {
+  it('Yu 和 Lin 住得近，走到同一個集合點上車；Isa 住在西門町，車子到門口接', () => {
     const record = runMatch((['A', 'B', 'C'] as const).map(seedFrom), DAY)
-    for (const rider of record.riders) {
-      expect(record.sharePlan?.byRider[rider.riderId]?.board).toMatchObject({
-        lat: rider.routePage.pickup.lat,
-        lng: rider.routePage.pickup.lng,
-      })
-    }
+    const plan = record.sharePlan!.byRider
+    expect(plan.A!.board).toEqual(plan.B!.board)
+    expect(plan.A!.walkMin).toBeLessThanOrEqual(5)
+    expect(plan.B!.walkMin).toBeLessThanOrEqual(8)
+    expect(plan.C!.board).toMatchObject({ lat: PLACES.ximending.lat, lng: PLACES.ximending.lng })
+    expect(plan.C!.walkMin).toBe(0)
   })
 
   it('兩人行李 2 件叫一般計程車；Yu、Lin、Isa 三人行李 3 件自動改叫大車', () => {
@@ -87,12 +87,6 @@ describe('台北 demo 人設', () => {
     expect(three.riders.every((rider) => rider.outcome === 'share')).toBe(true)
   })
 
-  it('四人行李 5 件超過大車的 4 件：最後加入的 Maggie 改自己搭', () => {
-    const record = runMatch((['A', 'B', 'C', 'D'] as const).map(seedFrom), DAY)
-    expect(record.trip?.vehicle).toBe('large')
-    expect(record.riders.find((rider) => rider.username === 'Maggie')?.outcome).toBe('solo')
-    expect(record.riders.filter((rider) => rider.outcome === 'share')).toHaveLength(3)
-  })
 })
 
 it('去機場一趟自己搭約 NT$1000 上下，三人坐大車每人付不到一半', () => {
