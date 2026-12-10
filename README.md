@@ -8,8 +8,6 @@
 
 PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近的乘客共乘同一台計程車。每位乘客有一個 AI Agent 替自己協商，另有一個 Arbiter 負責仲裁。乘客不議價、不投票，只要設好自己的底線，然後等結果。
 
-![整體架構](diagrams/overall-architecture.png)
-
 ## 特色
 
 - **每人一個 Agent**：依乘客選的「我最在意」（準時／便宜／少走路／少繞路）替他提出要求、打分數、投票
@@ -25,8 +23,6 @@ PinDeal 是一款手機版 Web 共乘應用。起訖點不同、但方向相近�
 填條件 → 配對池找團 → Arbiter v1（基本方案）→ 每個 Agent 提一個要求
       → Arbiter v2（真的改路線、重算）→ Agent 投票（多數採用 v2，否則 v1）→ 確認、叫車
 ```
-
-![Agent 與 Arbiter](diagrams/agent-arbiter.png)
 
 ## 文件
 
