@@ -80,7 +80,7 @@ describe('台北 demo 人設', () => {
     expect(plan.C!.walkMin).toBe(0)
   })
 
-  it('兩人行李 2 件叫一般計程車；Yu、Lin、Isa 三人行李 3 件自動改叫大車', () => {
+  it('Yu、Lin 兩人行李 2 件叫一般計程車；Yu、Lin、Isa 三人行李 4 件自動改叫大車', () => {
     expect(runMatch((['A', 'B'] as const).map(seedFrom), DAY).trip?.vehicle).toBe('standard')
     const three = runMatch((['A', 'B', 'C'] as const).map(seedFrom), DAY)
     expect(three.trip?.vehicle).toBe('large')

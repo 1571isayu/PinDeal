@@ -182,9 +182,7 @@ export function DetailsScreen() {
               <span className="route-pref-top">
                 <img src={walkIcon} alt="" />
                 {tr('Max walk in total', '走路最多（上下車合計）')}
-                <b>
-                  {walkMin} {tr('min', '分鐘')}
-                </b>
+                <b>{walkMin === 0 ? tr('No walking', '不走路') : `${walkMin} ${tr('min', '分鐘')}`}</b>
               </span>
               <input
                 type="range"
@@ -198,11 +196,15 @@ export function DetailsScreen() {
                 <small className="route-pref-note">
                   {tr('Wheelchair riders are picked up and dropped off at the door.', '需要輪椅位的乘客在門口上下車。')}
                 </small>
+              ) : walkMin === 0 ? (
+                <small className="route-pref-note">
+                  {tr('The taxi picks you up and drops you off at the door.', '車子到門口接你，也送到門口。')}
+                </small>
               ) : (
                 <small className="route-pref-note">
                   {tr(
-                    `Walk to the pickup plus walk from the dropoff, together (${WALK_MIN}–${WALK_MAX} min).`,
-                    `走到上車點加上下車後走到目的地，兩段加起來（${WALK_MIN}–${WALK_MAX} 分鐘）。`,
+                    `Walk to the pickup plus walk from the dropoff, together (${WALK_MIN}–${WALK_MAX} min). Slide to 0 for door-to-door.`,
+                    `走到上車點加上下車後走到目的地，兩段加起來（${WALK_MIN}–${WALK_MAX} 分鐘）。拉到 0 就是不走路，車子到門口接。`,
                   )}
                 </small>
               )}
