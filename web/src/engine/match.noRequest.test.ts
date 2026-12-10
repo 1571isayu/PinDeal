@@ -10,6 +10,9 @@ type DemandPatch = Partial<ReturnType<typeof cloneHsinchuRider>>
 // 沒有備註、沒有勾選「Pay extra to stay on time」：乘客沒有寫出優先順序。
 const SILENT: DemandPatch = { rawText: '', extraDemand: '', extraPay: false, priority: null }
 
+// 固定白天時間：車資不受夜間加成影響。
+const DAY_MS = Date.parse('2026-12-05T06:00:00.000Z')
+
 function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: DemandPatch = {}): MatchSeed {
   const demand = { ...cloneHsinchuRider(id), ...patch }
   return {
@@ -69,7 +72,7 @@ describe('runMatch：沒有要求的人不提出 pitch', () => {
   })
 
   it('只有一人有要求時，只有他的 pitch；途中的人可能幫忙多走一點，換少付車資', () => {
-    const record = runMatch([seedFrom('A', { ...SILENT, extraPay: true }), seedFrom('B', SILENT), seedFrom('C', SILENT)])
+    const record = runMatch([seedFrom('A', { ...SILENT, extraPay: true }), seedFrom('B', SILENT), seedFrom('C', SILENT)], DAY_MS)
     const yu = record.riders.find((rider) => rider.riderId === 'A')!
     const others = record.riders.filter((rider) => rider.riderId !== 'A')
     expect(yu.pitch).toMatchObject({ axis: 'ontime', give: 'fare' })
