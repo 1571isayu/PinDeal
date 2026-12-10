@@ -25,8 +25,8 @@ function real(joinCount: number, openedAt: string | null = AT, lastJoinAt: strin
 }
 
 describe('等待時間常數', () => {
-  it('demo 閒置 20 秒（demo 時有時間切換視窗）；一般帳號最多等 3 分鐘', () => {
-    expect(HOLD_IDLE_MS).toBe(20_000)
+  it('demo 閒置 10 秒（demo 時有時間切換視窗）；一般帳號最多等 3 分鐘', () => {
+    expect(HOLD_IDLE_MS).toBe(10_000)
     expect(HOLD_MAX_WAIT_MS).toBe(180_000)
   })
 })
@@ -59,7 +59,7 @@ describe('holdExpired 共同規則', () => {
   })
 })
 
-describe('holdExpired demo：最後一人加入後閒置 20 秒', () => {
+describe('holdExpired demo：最後一人加入後閒置 10 秒', () => {
   it('差 1ms 不到期，剛好到就到期', () => {
     expect(holdExpired(demo(1), T0 + HOLD_IDLE_MS - 1)).toBe(false)
     expect(holdExpired(demo(1), T0 + HOLD_IDLE_MS)).toBe(true)
@@ -133,7 +133,7 @@ describe('倒數文案', () => {
   })
 
   it('剩餘時間無條件進位到秒', () => {
-    expect(holdWaitLine(demo(1), T0 + 1)).toBe('Solo taxi in 20s if no one joins.')
+    expect(holdWaitLine(demo(1), T0 + 1)).toBe('Solo taxi in 10s if no one joins.')
     expect(holdWaitLine(real(2), T0 + 1)).toBe('Match starts in 3:00 if no one else joins.')
   })
 })

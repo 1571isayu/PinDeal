@@ -44,11 +44,6 @@ export function isMatchReady(record: MatchRecord, username: Username): boolean {
   }
 }
 
-export function canSkipToPay(record: MatchRecord | null, username: Username): boolean {
-  if (!record) return false
-  return isMatchReady(record, username)
-}
-
 // 英文：伺服器存的對話（可能經過 LLM 改寫）。中文：用自己的結果照範本產生。
 export function ownTheater(record: MatchRecord, username: Username, lang: Lang = 'en'): string[] {
   const me = ownRider(record, username)

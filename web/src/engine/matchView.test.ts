@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { MatchRecord, MatchRider, Username } from './match'
 import { USERNAME_TO_RIDER } from './match'
 import {
-  canSkipToPay,
   isMatchReady,
   keepOwnMatch,
   ownFare,
@@ -137,21 +136,18 @@ const settled: MatchRecord = {
   ],
 }
 
-describe('negotiate skip', () => {
-  it('collecting 不可 Skip 進 Pay', () => {
+describe('isMatchReady', () => {
+  it('collecting 還沒成交', () => {
     expect(isMatchReady(collecting, 'Yu')).toBe(false)
-    expect(canSkipToPay(collecting, 'Yu')).toBe(false)
   })
 
-  it('settled 可立刻進 Pay', () => {
+  it('settled 算成交', () => {
     expect(isMatchReady(settled, 'Yu')).toBe(true)
-    expect(canSkipToPay(settled, 'Yu')).toBe(true)
   })
 
   it('solo 狀態也算成交', () => {
     const solo: MatchRecord = { ...settled, status: 'solo', adopted: 'solo' }
     expect(isMatchReady(solo, 'Yu')).toBe(true)
-    expect(canSkipToPay(solo, 'Yu')).toBe(true)
   })
 })
 

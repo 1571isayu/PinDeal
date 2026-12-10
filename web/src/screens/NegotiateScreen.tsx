@@ -5,7 +5,7 @@ import { Screen } from '../components/Shell'
 import { holdStateOf, holdWaitLine } from '../engine/hold'
 import { usernameForRider } from '../engine/match'
 import { fetchMatch, leaveMatch, MATCH_POLL_MS, rideSoloNow } from '../engine/matchApi'
-import { canSkipToPay, isMatchReady, ownTheater, THEATER_LINE_MS } from '../engine/matchView'
+import { isMatchReady, ownTheater, THEATER_LINE_MS } from '../engine/matchView'
 import { useLang, useTr } from '../i18n'
 import { useTrip } from '../TripContext'
 
@@ -98,11 +98,6 @@ export function NegotiateScreen() {
     navigate('/ride/pay')
   }
 
-  function onSkip() {
-    if (!canSkipToPay(match, username)) return
-    navigate('/ride/pay')
-  }
-
   return (
     <Screen>
       <div className="match-screen">
@@ -129,9 +124,6 @@ export function NegotiateScreen() {
             </div>
           </>
         )}
-        <button type="button" className="ghost-btn" disabled={!canSkipToPay(match, username)} onClick={onSkip}>
-          {tr('Skip wait', '跳過等待')}
-        </button>
       </div>
     </Screen>
   )
