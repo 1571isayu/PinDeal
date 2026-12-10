@@ -5,7 +5,7 @@ import type { Place, RouteStop } from '../types'
 import type { MatchRecord, MatchRider, Username } from './match'
 import { USERNAME_TO_RIDER } from './match'
 import { bookingMapView } from './bookingMap'
-import { riderCircles } from './corridor'
+import { haversineKm, riderCircles } from './corridor'
 import { planShareRoute, type ShareRiderInput } from './shareRoute'
 
 const yuPickup = PLACES.hsinchuStation
@@ -195,6 +195,11 @@ function peerStops(view: ReturnType<typeof bookingMapView>): RouteStop[] {
   return view.stops.filter((stop) => stop.kind === 'peerPickup' || stop.kind === 'peerDropoff')
 }
 
+// 車路的端點與中途點裡，有一點跟這一點同位置（10 m 內）。
+function passesThrough(view: ReturnType<typeof bookingMapView>, point: { lat: number; lng: number }): boolean {
+  return [view.origin, ...view.vias, view.dest].some((place) => haversineKm(place, point) < 0.01)
+}
+
 function pathIds(view: ReturnType<typeof bookingMapView>): string[] {
   return [view.origin.id, ...view.vias.map((place) => place.id), view.dest.id]
 }
@@ -258,21 +263,19 @@ function walkEnds(view: ReturnType<typeof bookingMapView>) {
 }
 
 describe('bookingMapView shared path', () => {
-  it('三人同畫面共用同一條車路端點，步行仍是自己門到扣點', () => {
+  it('三人同畫面共用同一條車路：依序經過每個真正的上下車點；步行仍是自己門到上車點', () => {
     const yu = bookingMapView(threeShare, 'Yu', yuPickup, yuDropoff)
     const lin = bookingMapView(threeShare, 'Lin', linPickup, linDropoff)
     const isa = bookingMapView(threeShare, 'Isa', isaPickup, isaDropoff)
-    expect(yu.origin.id).toBe('share-meet-pickup')
-    expect(yu.dest.id).toBe('share-meet-dropoff')
-    expect(lin.origin).toEqual(yu.origin)
-    expect(lin.dest).toEqual(yu.dest)
-    expect(isa.origin).toEqual(yu.origin)
-    expect(isa.dest).toEqual(yu.dest)
-    expect(yu.vias).toEqual([])
-    expect(lin.vias).toEqual([])
-    expect(isa.vias).toEqual([])
-    expect(pathIds(yu)).toEqual(['share-meet-pickup', 'share-meet-dropoff'])
+    // 車路從第一個上車點開到最後一個下車點；同一點（10 m 內）只算一站。
+    expect(yu.origin.id.startsWith('board-')).toBe(true)
+    expect(yu.dest.id.startsWith('alight-')).toBe(true)
+    for (const view of [yu, lin, isa]) {
+      expect(passesThrough(yu, view.clipFrom!)).toBe(true)
+      expect(passesThrough(yu, view.clipTo!)).toBe(true)
+    }
     expect(pathIds(lin)).toEqual(pathIds(yu))
+    expect(pathIds(isa)).toEqual(pathIds(yu))
     expect(isa.boardOrder).toBe(1)
     expect(yu.boardOrder).toBe(2)
     expect(lin.boardOrder).toBe(3)
@@ -298,7 +301,9 @@ describe('bookingMapView shared path', () => {
     expect(placeIds).not.toContain(linDropoff.id)
     expect(placeIds).not.toContain(isaPickup.id)
     expect(placeIds).not.toContain(isaDropoff.id)
-    expect(pathIds(yu)).toEqual(['share-meet-pickup', 'share-meet-dropoff'])
+    // 車路經過自己的上下車點；畫面只切自己上車到下車那一段。
+    expect(passesThrough(yu, yu.clipFrom!)).toBe(true)
+    expect(passesThrough(yu, yu.clipTo!)).toBe(true)
     expect(yu.clipFrom).toEqual({ lat: placeById('board-A').lat, lng: placeById('board-A').lng })
     expect(yu.clipTo).toEqual({ lat: placeById('alight-A').lat, lng: placeById('alight-A').lng })
   })
@@ -345,8 +350,8 @@ describe('bookingMapView shared path', () => {
     expect(placeIds).not.toContain('alight-C')
     expect(pathIds(yu)).not.toContain(isaPickup.id)
     expect(pathIds(yu)).not.toContain(isaDropoff.id)
-    expect(yu.origin.id).toBe('share-meet-pickup')
-    expect(yu.dest.id).toBe('share-meet-dropoff')
+    expect(passesThrough(yu, yu.clipFrom!)).toBe(true)
+    expect(passesThrough(yu, yu.clipTo!)).toBe(true)
     expect(yu.stops[0]?.kind).toBe('walkStart')
     expect(yu.stops.at(-1)?.kind).toBe('walkEnd')
     expect(yu.stops[0]?.placeId).toBe(yuPickup.id)
@@ -368,7 +373,7 @@ describe('bookingMapView shared path', () => {
     const view = bookingMapView(record, 'Yu', customPickup, yuDropoff)
     expect(placeById(customPickup.id).name).toBe('Custom Cafe')
     expect(placeById(view.origin.id).lat).toBeCloseTo(view.origin.lat)
-    expect(view.origin.id).toBe('share-meet-pickup')
+    expect(passesThrough(view, view.clipFrom!)).toBe(true)
     expect(view.stops.some((stop) => stop.placeId === customPickup.id && stop.kind === 'walkStart')).toBe(true)
     expect(view.stops.some((stop) => stop.placeId === 'board-A' && stop.kind === 'pickup')).toBe(true)
     expect(walkEnds(view).first).toEqual({ lat: customPickup.lat, lng: customPickup.lng })

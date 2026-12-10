@@ -22,8 +22,6 @@ export function sliceShareDrive(polyline: LatLng[], booking: Pick<BookingMapView
 }
 
 const WALK_SKIP_KM = 0.005
-const SHARE_MEET_PICKUP_ID = 'share-meet-pickup'
-const SHARE_MEET_DROPOFF_ID = 'share-meet-dropoff'
 
 type SpineKind = 'board' | 'alight'
 
@@ -77,21 +75,6 @@ function settledView(
   const mine = plan?.byRider[me.riderId]
   if (!plan || !mine) return ownSoloView(origin, dest)
 
-  const meetPickup = rememberPlace({
-    id: SHARE_MEET_PICKUP_ID,
-    name: 'Shared pickup',
-    address: '',
-    lat: plan.spineA.lat,
-    lng: plan.spineA.lng,
-  })
-  const meetDropoff = rememberPlace({
-    id: SHARE_MEET_DROPOFF_ID,
-    name: 'Shared dropoff',
-    address: '',
-    lat: plan.spineB.lat,
-    lng: plan.spineB.lng,
-  })
-
   const boards = numberStops(
     shareRiders.flatMap((rider) => {
       const snap = plan.byRider[rider.riderId]
@@ -115,10 +98,12 @@ function settledView(
     ...numberStops(boards.filter((stop) => stop.riderId !== me.riderId && onOwnRide(stop, ownBoard, ownAlight))),
     ...numberStops(alights.filter((stop) => stop.riderId !== me.riderId && onOwnRide(stop, ownBoard, ownAlight))),
   ]
+  // 車路依序經過每個真正的上下車點（集合點或門口），地圖上的站點才會在車路上。
+  const route = routeStops([...boards, ...alights], plan.spineA, plan.spineB)
   return {
-    origin: meetPickup,
-    dest: meetDropoff,
-    vias: [],
+    origin: route[0]!,
+    dest: route.at(-1)!,
+    vias: route.slice(1, -1),
     stops: [
       namedStop('walk-start', 'walkStart', me.riderId, ownPickup.id),
       namedStop('pickup', 'pickup', me.riderId, ownBoard.place.id),
@@ -131,6 +116,21 @@ function settledView(
     clipFrom: asLatLng(ownBoard.place),
     clipTo: asLatLng(ownAlight.place),
   }
+}
+
+// 全團的上下車點，依車子經過的順序（站點投影到走廊上的位置）排好；同一點（10 m 內）只留一個。
+function routeStops(items: Omit<SpineStop, 'order'>[], spineA: LatLng, spineB: LatLng): Place[] {
+  const sorted = [...items].sort(
+    (left, right) =>
+      projectOntoSegment(left.place, spineA, spineB).tLine - projectOntoSegment(right.place, spineA, spineB).tLine,
+  )
+  const places: Place[] = []
+  for (const item of sorted) {
+    const last = places.at(-1)
+    if (last && haversineKm(last, item.place) < 0.01) continue
+    places.push(item.place)
+  }
+  return places
 }
 
 // 同一個門口的人 t 相同。浮點誤差內的差距當成相同，再用團內代號排。
