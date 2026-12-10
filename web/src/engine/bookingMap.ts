@@ -2,6 +2,7 @@ import { clipPolyline, rememberPlace } from '../geo.ts'
 import type { LatLng, Place, RiderId, RouteStop, StopKind } from '../types.ts'
 import { haversineKm, projectOntoSegment } from './corridor.ts'
 import type { MatchRecord, MatchRider, Username } from './match.ts'
+import { boardOrdersOf } from './shareRoute.ts'
 import { ownRider, sharePaxCount } from './matchView.ts'
 
 export type BookingMapView = {
@@ -93,11 +94,22 @@ function settledView(
 
   const ownPickup = rememberPlace(me.routePage.pickup)
   const ownDropoff = rememberPlace(me.routePage.dropoff)
-  // 同伴數字是本畫面第幾個上車或下車。數字不含自己。數字不是乘客編號。
-  const peers = [
-    ...numberStops(boards.filter((stop) => stop.riderId !== me.riderId && onOwnRide(stop, ownBoard, ownAlight))),
-    ...numberStops(alights.filter((stop) => stop.riderId !== me.riderId && onOwnRide(stop, ownBoard, ownAlight))),
-  ]
+  // 同伴數字是本畫面第幾個上車或下車的站。數字不含自己。數字不是乘客編號。
+  // 跟自己同一站上下車的同伴不另外標；同伴之間同一站只標一次。
+  const peerStopsOf = (items: Omit<SpineStop, 'order'>[]) =>
+    numberStops(
+      uniqueByPoint(
+        items.filter(
+          (stop) =>
+            stop.riderId !== me.riderId &&
+            onOwnRide(stop, ownBoard, ownAlight) &&
+            !samePlace(stop.place, ownBoard.place) &&
+            !samePlace(stop.place, ownAlight.place),
+        ),
+      ),
+    )
+  const peers = [...peerStopsOf(boards), ...peerStopsOf(alights)]
+  const boardOrder = boardOrdersOf(plan, shareRiders.map((rider) => rider.riderId))[me.riderId] ?? ownBoard.order
   // 車路依序經過每個真正的上下車點（集合點或門口），地圖上的站點才會在車路上。
   const route = routeStops([...boards, ...alights], plan.spineA, plan.spineB)
   return {
@@ -111,11 +123,24 @@ function settledView(
       namedStop('dropoff', 'dropoff', me.riderId, ownAlight.place.id),
       namedStop('walk-end', 'walkEnd', me.riderId, ownDropoff.id),
     ],
-    boardOrder: ownBoard.order,
+    boardOrder,
     walkPolylines: walkLegs(ownPickup, ownBoard.place, ownAlight.place, ownDropoff),
     clipFrom: asLatLng(ownBoard.place),
     clipTo: asLatLng(ownAlight.place),
   }
+}
+
+function samePlace(left: LatLng, right: LatLng): boolean {
+  return haversineKm(left, right) < 0.01
+}
+
+// 依順序排好後，同一點（10 m 內）只留第一個。
+function uniqueByPoint(items: Omit<SpineStop, 'order'>[]): Omit<SpineStop, 'order'>[] {
+  const kept: Omit<SpineStop, 'order'>[] = []
+  for (const item of sortStops(items)) {
+    if (!kept.some((other) => samePlace(other.place, item.place))) kept.push(item)
+  }
+  return kept
 }
 
 // 全團的上下車點，依車子經過的順序（站點投影到走廊上的位置）排好；同一點（10 m 內）只留一個。
@@ -149,7 +174,6 @@ function placedStop(
   spineA: LatLng,
   spineB: LatLng,
 ): Omit<SpineStop, 'order'> {
-  const door = kind === 'board' ? rider.routePage.pickup : rider.routePage.dropoff
   return {
     riderId: rider.riderId,
     kind,
@@ -160,7 +184,8 @@ function placedStop(
       lat: point.lat,
       lng: point.lng,
     }),
-    t: projectOntoSegment(door, spineA, spineB).tLine,
+    // 依真正的停靠點（集合點或門口）排，跟車子經過的順序一樣。
+    t: projectOntoSegment(point, spineA, spineB).tLine,
   }
 }
 

@@ -92,3 +92,21 @@ export function planShareRoute(riders: ShareRiderInput[]): ShareRoutePlan | null
   }
   return { spineA, spineB, byRider }
 }
+
+// 上車順序：依真正的上車點（集合點或門口）在走廊上的位置排。
+// 在同一點（10 m 內）上車的人順序相同；不同點依序是 1、2、3…。
+export function boardOrdersOf(plan: ShareRoutePlan, riderIds: RiderId[]): Partial<Record<RiderId, number>> {
+  const items = riderIds
+    .map((riderId) => ({ riderId, board: plan.byRider[riderId]?.board }))
+    .filter((item): item is { riderId: RiderId; board: LatLng } => item.board != null)
+    .map((item) => ({ ...item, t: projectOntoSegment(item.board, plan.spineA, plan.spineB).tLine }))
+    .sort((left, right) => left.t - right.t || left.riderId.localeCompare(right.riderId))
+  const orders: Partial<Record<RiderId, number>> = {}
+  const stops: LatLng[] = []
+  for (const item of items) {
+    const index = stops.findIndex((stop) => haversineKm(stop, item.board) < 0.01)
+    if (index === -1) stops.push(item.board)
+    orders[item.riderId] = index === -1 ? stops.length : index + 1
+  }
+  return orders
+}

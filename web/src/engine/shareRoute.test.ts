@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PLACES } from '../data'
 import { riderCircles } from './corridor'
-import { planShareRoute, walkMinBetween, type ShareRiderInput } from './shareRoute'
+import { boardOrdersOf, planShareRoute, walkMinBetween, type ShareRiderInput } from './shareRoute'
 
 const yuP = PLACES.hsinchuStation
 const yuD = PLACES.nthuGym
@@ -97,5 +97,17 @@ describe('planShareRoute', () => {
     expect(yu.walkMin).toBeLessThanOrEqual(8)
     expect(lin.walkMin).toBeLessThanOrEqual(10)
     expect(isa.walkMin).toBeLessThanOrEqual(6)
+  })
+})
+
+describe('boardOrdersOf', () => {
+  it('依真正的上車點排；同一點上車的人順序相同', () => {
+    const t2 = PLACES.tpeT2
+    const yu = inputOf('A', PLACES.ntue, t2, 5)
+    const lin = inputOf('B', PLACES.ntueKids, t2, 8)
+    const isa = inputOf('C', PLACES.ximending, t2, 3)
+    const plan = planShareRoute([yu, lin, isa])!
+    expect(plan.byRider.A!.board).toEqual(plan.byRider.B!.board)
+    expect(boardOrdersOf(plan, ['A', 'B', 'C'])).toEqual({ A: 1, B: 1, C: 2 })
   })
 })

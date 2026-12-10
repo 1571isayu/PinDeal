@@ -12,6 +12,7 @@ import {
   type MatchSeed,
 } from './match'
 import { snapshotRoutePage } from './routePage'
+import { boardOrdersOf } from './shareRoute'
 import { JUDGE_POLL_MS, judgeThread, type JudgeBlock } from './judgeTheater'
 
 function seedFrom(id: 'A' | 'B' | 'C' | 'D', patch: Partial<ReturnType<typeof cloneHsinchuRider>> = {}): MatchSeed {
@@ -80,8 +81,8 @@ function boardLetters(record: MatchRecord): Array<'A' | 'B' | 'C' | 'D'> {
   const share = record.riders.filter((rider) => rider.outcome === 'share')
   return [...share]
     .sort((left, right) => {
-      const leftT = projectOntoSegment(left.routePage.pickup, plan.spineA, plan.spineB).tLine
-      const rightT = projectOntoSegment(right.routePage.pickup, plan.spineA, plan.spineB).tLine
+      const leftT = projectOntoSegment(plan.byRider[left.riderId]!.board, plan.spineA, plan.spineB).tLine
+      const rightT = projectOntoSegment(plan.byRider[right.riderId]!.board, plan.spineA, plan.spineB).tLine
       if (leftT !== rightT) return leftT - rightT
       return left.riderId.localeCompare(right.riderId)
     })
@@ -223,8 +224,9 @@ describe('judgeThread settled', () => {
     expect(closeText).toMatch(/No wall kick/)
     expect(closeText).toContain(`Majority for ${record.riders.length} riders is ${majorityNeeded(record.riders.length)}`)
     expect(closeText).toMatch(/Adopt v2/)
-    const shareLetters = boardLetters(record)
-    expect(closeText).toContain(`Board order ${shareLetters.map((letter, index) => `${letter} ${index + 1}`).join(' · ')}`)
+    // 上車順序依真正的上車點；同一點上車的人順序相同。
+    const orders = boardOrdersOf(record.sharePlan!, boardLetters(record))
+    expect(closeText).toContain(`Board order ${boardLetters(record).map((letter) => `${letter} ${orders[letter]}`).join(' · ')}`)
   })
 })
 

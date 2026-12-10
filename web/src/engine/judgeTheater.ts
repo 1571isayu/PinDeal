@@ -2,7 +2,7 @@ import { projectOntoSegment } from './corridor.ts'
 import { parseDemand } from './parse.ts'
 import { formatWait, holdRemainingMs, holdStateOf } from './hold.ts'
 import { letterAt, majorityNeeded, type MatchRecord, type MatchRider, type SurplusAxis } from './match.ts'
-import type { ShareRoutePlan } from './shareRoute.ts'
+import { boardOrdersOf, type ShareRoutePlan } from './shareRoute.ts'
 import { vehicleName } from './vehicle.ts'
 import { pick, type Lang } from '../lang.ts'
 
@@ -101,7 +101,8 @@ function settledThread(record: MatchRecord, lang: Lang): JudgeBlock[] {
     .map((rider) => sliceDeltaCopy(rider, lang))
     .filter((part) => part.length > 0)
     .join(t('. ', '。'))
-  const boardOrder = shareLetters.map((letter, index) => `${letter} ${index + 1}`).join(' · ')
+  const orders = record.sharePlan ? boardOrdersOf(record.sharePlan, shareLetters) : {}
+  const boardOrder = shareLetters.map((letter, index) => `${letter} ${orders[letter] ?? index + 1}`).join(' · ')
   return [
     {
       kind: 'day',
@@ -247,8 +248,9 @@ function boardLetters(record: MatchRecord): JudgeLetter[] {
 function sortByBoard(riders: MatchRider[], plan: ShareRoutePlan | null): MatchRider[] {
   if (!plan) return sortByLetter(riders)
   return [...riders].sort((left, right) => {
-    const leftT = projectOntoSegment(left.routePage.pickup, plan.spineA, plan.spineB).tLine
-    const rightT = projectOntoSegment(right.routePage.pickup, plan.spineA, plan.spineB).tLine
+    // 依真正的上車點排（集合點或門口）。
+    const leftT = projectOntoSegment(plan.byRider[left.riderId]?.board ?? left.routePage.pickup, plan.spineA, plan.spineB).tLine
+    const rightT = projectOntoSegment(plan.byRider[right.riderId]?.board ?? right.routePage.pickup, plan.spineA, plan.spineB).tLine
     if (leftT !== rightT) return leftT - rightT
     return left.riderId.localeCompare(right.riderId)
   })

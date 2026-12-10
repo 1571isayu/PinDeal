@@ -276,10 +276,8 @@ describe('bookingMapView shared path', () => {
     }
     expect(pathIds(lin)).toEqual(pathIds(yu))
     expect(pathIds(isa)).toEqual(pathIds(yu))
-    expect(isa.boardOrder).toBe(1)
-    expect(yu.boardOrder).toBe(2)
-    expect(lin.boardOrder).toBe(3)
-    expect([yu.boardOrder, lin.boardOrder, isa.boardOrder]).not.toEqual([1, 1, 1])
+    // Isa 和 Yu 在同一點上車，順序相同；Lin 下一站。
+    expect([isa.boardOrder, yu.boardOrder, lin.boardOrder]).toEqual([1, 1, 2])
   })
 
   it('Yu 畫面只標自己車上會遇到的同伴站，上車前與下車後的同伴不上圖', () => {
@@ -320,13 +318,12 @@ describe('bookingMapView shared path', () => {
     expect(isa.stops[0]?.placeId).toBe(isaPickup.id)
     expect(isa.stops.at(-1)?.placeId).toBe(isaDropoff.id)
     expect(isa.stops.find((stop) => stop.kind === 'pickup')?.placeId).toBe('board-C')
+    // 跟自己同一站上下車的同伴不另外標（Lin 和 Yu 同一點下車、Isa 和 Yu 同一點上車）。
     expect(peerStops(lin)).toEqual([
       expect.objectContaining({ kind: 'peerDropoff', riderId: 'C', order: 1, placeId: 'alight-C' }),
-      expect.objectContaining({ kind: 'peerDropoff', riderId: 'A', order: 2, placeId: 'alight-A' }),
     ])
     expect(peerStops(isa)).toEqual([
-      expect.objectContaining({ kind: 'peerPickup', riderId: 'A', order: 1, placeId: 'board-A' }),
-      expect.objectContaining({ kind: 'peerPickup', riderId: 'B', order: 2, placeId: 'board-B' }),
+      expect.objectContaining({ kind: 'peerPickup', riderId: 'B', order: 1, placeId: 'board-B' }),
     ])
   })
 
@@ -402,19 +399,14 @@ describe('bookingMapView shared path', () => {
     const isa = bookingMapView(fourShare, 'Isa', isaP, isaD)
     const yu = bookingMapView(fourShare, 'Yu', yuP, yuD)
     const lin = bookingMapView(fourShare, 'Lin', linP, linD)
-    expect([maggie.boardOrder, isa.boardOrder, yu.boardOrder, lin.boardOrder]).toEqual([1, 2, 3, 4])
-    expect(peerStops(maggie).map((stop) => `${stop.kind}:${stop.order}`)).toEqual([
-      'peerPickup:1',
-      'peerPickup:2',
-      'peerPickup:3',
-      'peerDropoff:1',
-      'peerDropoff:2',
-      'peerDropoff:3',
-    ])
-    expect(peerStops(maggie).filter((stop) => stop.kind === 'peerDropoff')).toEqual([
-      expect.objectContaining({ riderId: 'B', order: 1, placeId: 'alight-B' }),
-      expect.objectContaining({ riderId: 'A', order: 2, placeId: 'alight-A' }),
-      expect.objectContaining({ riderId: 'C', order: 3, placeId: 'alight-C' }),
+    // Maggie 和 Isa 在同一點上車，順序相同。
+    expect([maggie.boardOrder, isa.boardOrder, yu.boardOrder, lin.boardOrder]).toEqual([1, 1, 2, 3])
+    // 同伴數字是本畫面第幾個上車站、第幾個下車站；跟 Maggie 同一站的 Isa 不另外標。
+    expect(peerStops(maggie).map((stop) => `${stop.kind}:${stop.riderId}:${stop.order}`)).toEqual([
+      'peerPickup:A:1',
+      'peerPickup:B:2',
+      'peerDropoff:B:1',
+      'peerDropoff:A:2',
     ])
     expect(maggie.stops.find((stop) => stop.kind === 'pickup')?.order).toBeUndefined()
     expect(maggie.stops.find((stop) => stop.kind === 'dropoff')?.order).toBeUndefined()
